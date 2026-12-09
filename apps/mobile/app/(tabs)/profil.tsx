@@ -1,0 +1,52 @@
+import { router } from 'expo-router';
+import { Alert, Pressable } from 'react-native';
+import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
+import { Button, Card, ErrorView, Loading, Mascot, Pill, Row, Screen, T } from '@/components';
+import { getApi, supabase } from '@/client';
+import { useData } from '@/use-data';
+
+export default function Profile() {
+  const { data, error, loading, reload } = useData(async () => {
+    const [profile, sessions] = await Promise.all([getApi().getProfile(), getApi().listSessions()]);
+    return { profile, sessions };
+  });
+  if (loading && !data) return <Loading />;
+  if (!data) return <Screen><ErrorView message={error ?? ''} retry={reload} /></Screen>;
+  const { profile: p, sessions } = data;
+  return (
+    <Screen>
+      <Card style={{ alignItems: 'center' }}>
+        <Mascot size={90} />
+        <T size="xl" bold>{p.displayName || p.username}</T>
+        <T size="sm" muted>@{p.username}</T>
+        <Row>
+          <Pill>🎯 Mål {formatHp(p.targetScore)}</Pill>
+          <Pill>⚡ {p.xpTotal} XP</Pill>
+        </Row>
+        <Button variant="secondary" title="Inställningar" onPress={() => router.push('/installningar')} />
+      </Card>
+      <Card>
+        <T bold>Senaste passen</T>
+        {sessions.length === 0 && <T size="sm" muted>Inga pass än.</T>}
+        {sessions.slice(0, 20).map((s) => (
+          <Pressable key={s.id} onPress={() => router.push(s.state === 'completed' ? `/resultat/${s.id}` : `/pass/${s.id}`)}>
+            <Row style={{ paddingVertical: 6, justifyContent: 'space-between' }}>
+              <T size="sm">{SESSION_MODE_LABELS[s.mode]} · {s.startedAt.slice(0, 10)}</T>
+              <T size="sm" bold>{s.state === 'abandoned' ? 'Avbrutet' : s.state === 'completed' ? `${s.correct}/${s.answered}` : 'Pågår'}</T>
+            </Row>
+          </Pressable>
+        ))}
+      </Card>
+      <Button
+        variant="ghost"
+        title="Logga ut"
+        onPress={() =>
+          Alert.alert('Logga ut?', undefined, [
+            { text: 'Avbryt', style: 'cancel' },
+            { text: 'Logga ut', style: 'destructive', onPress: async () => { await supabase().auth.signOut(); router.replace('/login'); } },
+          ])
+        }
+      />
+    </Screen>
+  );
+}

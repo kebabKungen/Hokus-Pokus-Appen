@@ -47,7 +47,8 @@ export function createApiClient(opts: ApiClientOptions): Api {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
-        credentials: 'include',
+        // Inloggning sker med bearer-token – inga cookies behövs (och 'include' bryter CORS).
+        credentials: 'omit',
       });
     } catch (err) {
       throw new OfflineError(err);

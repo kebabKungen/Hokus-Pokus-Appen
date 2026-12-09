@@ -1,0 +1,75 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, TextInput, View } from 'react-native';
+import { formatHp } from '@hpq/types';
+import { Button, Card, Choice, ErrorView, Loading, Screen, T, styles } from '@/components';
+import { API_URL, getApi, supabase } from '@/client';
+import { useColors } from '@/theme';
+import { useData } from '@/use-data';
+
+const TARGETS = [0.8, 1.0, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0];
+const GOALS = [5, 10, 20, 40];
+
+export default function Settings() {
+  const c = useColors();
+  const { data: p, error, loading, reload } = useData(() => getApi().getProfile());
+  const [username, setUsername] = useState('');
+  const [target, setTarget] = useState(1.5);
+  const [goal, setGoal] = useState(10);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (p) {
+      setUsername(p.username);
+      setTarget(p.targetScore);
+      setGoal(p.dailyGoalQuestions);
+    }
+  }, [p]);
+  if (loading && !p) return <Loading />;
+  if (!p) return <Screen><ErrorView message={error ?? ''} retry={reload} /></Screen>;
+
+  async function save() {
+    setMsg(null);
+    try {
+      await getApi().updateProfile({ username, targetScore: target, dailyGoalQuestions: goal });
+      setMsg('Sparat!');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Fel');
+    }
+  }
+  function remove() {
+    Alert.alert('Radera konto?', 'All din data tas bort permanent.', [
+      { text: 'Avbryt', style: 'cancel' },
+      {
+        text: 'Radera',
+        style: 'destructive',
+        onPress: async () => {
+          const token = (await supabase().auth.getSession()).data.session?.access_token;
+          await fetch(`${API_URL}/api/account`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+          await supabase().auth.signOut();
+          router.replace('/login');
+        },
+      },
+    ]);
+  }
+  return (
+    <Screen>
+      <Button variant="ghost" title="← Tillbaka" onPress={() => router.back()} style={{ alignSelf: 'flex-start' }} />
+      <T size="xxl" bold>Inställningar</T>
+      <Card>
+        <T bold>Användarnamn</T>
+        <TextInput value={username} onChangeText={setUsername} autoCapitalize="none" style={{ borderWidth: 2, borderColor: c.border, borderRadius: 12, padding: 12, color: c.text, backgroundColor: c.surfaceMuted }} />
+        <T bold>Målpoäng</T>
+        <View style={styles.grid}>
+          {TARGETS.map((t) => <Choice key={t} label={formatHp(t)} selected={target === t} onPress={() => setTarget(t)} style={{ width: '18%' }} />)}
+        </View>
+        <T bold>Dagligt mål</T>
+        <View style={styles.grid}>
+          {GOALS.map((g) => <Choice key={g} label={String(g)} selected={goal === g} onPress={() => setGoal(g)} style={{ width: '23%' }} />)}
+        </View>
+        {msg && <T bold>{msg}</T>}
+        <Button title="Spara" onPress={save} />
+      </Card>
+      <Button variant="danger" title="Radera konto" onPress={remove} />
+    </Screen>
+  );
+}
