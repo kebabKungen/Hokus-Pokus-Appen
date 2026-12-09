@@ -33,6 +33,7 @@ export function ScoreCard({ e, target }: { e: ScoreSummary; target: number }) {
       </T>
       <T size="sm" bold>Mot målet {formatHp(target)}</T>
       <Bar value={e.total / target} color={c.success} />
+      <T size="xs" muted>Uppskattning – inte ett officiellt HP-resultat.</T>
       {e.normSource === 'provisional' && <T size="xs" muted>Provisorisk normering tills officiella normtabeller importerats.</T>}
     </Card>
   );

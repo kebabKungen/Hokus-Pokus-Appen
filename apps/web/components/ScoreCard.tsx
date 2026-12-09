@@ -38,6 +38,7 @@ export function ScoreCard({ e, target }: { e: ScoreSummary; target: number }) {
         <div className="spacer" />
       </div>
       <Bar value={e.total / target} kind="success" label="Framsteg mot målet" />
+      <p className="xs muted">Uppskattning – inte ett officiellt HP-resultat.</p>
       {e.normSource === 'provisional' && (
         <p className="xs muted">
           Estimatet använder en provisorisk normering tills officiella normtabeller har importerats.

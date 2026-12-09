@@ -11,14 +11,14 @@ import { draftFromParsed, extractPdfText, parseAnswerKey, parseNormTable, parseQ
 const HELP = `HP Quest – importverktyg
 
 Användning:
-  pnpm import validate <fil.json>             Validera ett importdokument
-  pnpm import import <fil.json> [--media dir] Importera till Supabase (kräver SUPABASE_URL och
+  pnpm run import validate <fil.json>             Validera ett importdokument
+  pnpm run import import <fil.json> [--media dir] Importera till Supabase (kräver SUPABASE_URL och
                                               SUPABASE_SERVICE_ROLE_KEY i miljön)
-  pnpm import sql <fil.json>... [--out fil]   Skriv SQL som importerar dokumenten
-  pnpm import pdf-text <fil.pdf>              Skriv ut texten ur en PDF (sida för sida)
-  pnpm import pdf-draft <fil.pdf> --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]
+  pnpm run import sql <fil.json>... [--out fil]   Skriv SQL som importerar dokumenten
+  pnpm run import pdf-text <fil.pdf>              Skriv ut texten ur en PDF (sida för sida)
+  pnpm run import pdf-draft <fil.pdf> --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]
                                               Gör ett UTKAST av frågor ur en PDF (kräver granskning)
-  pnpm import norms <fil.pdf|txt>             Tolka en normeringstabell till JSON
+  pnpm run import norms <fil.pdf|txt>             Tolka en normeringstabell till JSON
 
 Provmaterial får aldrig läggas i Git – använd mappen content/ (ignoreras).`;
 

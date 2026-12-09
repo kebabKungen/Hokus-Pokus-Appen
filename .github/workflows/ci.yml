@@ -18,6 +18,7 @@ jobs:
       - run: pnpm check:content
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @hpq/web build
 
   database:
     runs-on: ubuntu-latest

@@ -1,0 +1,59 @@
+# Databas
+
+Postgres i Supabase. Schemat ligger i `supabase/migrations/` och tillämpas med `supabase db reset` (lokalt) eller `supabase db push` (moln). TypeScript-typer genereras till `packages/database/src/generated.ts` med `pnpm db:types`.
+
+## Principer
+
+- **RLS på alla tabeller.** Användare läser bara sin egen data. Innehåll (frågor, passager, prov) är läsbart för inloggade, men bara om rättighetsstatusen är synlig (`content_visible()` och `app_config.visible_rights_statuses`).
+- **Facit (`answer_keys`) har ingen RLS-policy för klienter.** Endast servern (service_role) läser den.
+- **Skrivningar av poäng, XP, streak och svar sker på servern** (`packages/server`) med service_role. Klienter skriver bara sin profil via API:t.
+- **Append-only-händelser:** `practice_answers` och `xp_transactions` ändras inte i efterhand. Aggregat underhålls av triggers.
+- **Idempotens:** svar har klientgenererat UUID som primärnyckel. XP är unik per `(user_id, reason, source_id)`. Pass kan ha `client_session_id`.
+
+## Tabeller
+
+### Innehåll (`…_content.sql`)
+| Tabell | Innehåll |
+|---|---|
+| `app_config` | Nyckel/värde: `visible_rights_statuses`, `include_test_content` (`auto`/`always`/`never`) |
+| `content_sources` | Varifrån materialet kommer (UHR-PDF, eget, test) |
+| `import_batches` | Varje import: fil, hash, parserversion, rapport |
+| `exams` | Provtillfällen (kod, år, termin, proveniens, rättighet) |
+| `exam_sections` | Provpass → del (verbal/kvant), delprov, minuter, normerat eller utprövning |
+| `passages` | Läs-/ELF-/DTK-texter som delas av flera frågor |
+| `questions` | Frågor med `version`, `provenance`, `rights_status`. `OFFICIAL` kräver prov och källa (constraint). |
+| `question_versions` | Ögonblicksbild av varje version |
+| `question_options` | Svarsalternativ A–E |
+| `question_media` | Bilder (Storage-bucket `question-media`, privat) eller strukturerade tabeller |
+| `answer_keys` | Facit per `(fråga, version)`; trigger kontrollerar att alternativet tillhör frågan |
+| `exam_norms` | Normeringstabell: råpoängsintervall → normerad poäng per del |
+| `item_statistics` | Antal svar/rätt per fråga (trigger) och kalibrerade IRT-parametrar |
+| `scoring_models` | Versioner av estimatmodellen |
+
+### Användare och träning (`…_users.sql`, `…_session_summary.sql`)
+| Tabell | Innehåll |
+|---|---|
+| `profiles` | Skapas automatiskt vid registrering (trigger på `auth.users`). Mål, provdatum, dagligt mål, tidszon, XP. |
+| `practice_sessions` | Pass: läge, konfiguration, frågelista (`items`), tillstånd, `summary` (resultat när avslutat) |
+| `practice_answers` | Ett rättat svar per fråga och pass, med frågeversion, tid och lokal datum |
+| `score_estimates` | Varje beräknat HP-estimat med modellversion, intervall, delprov, `inputs_hash`, `is_personal_best` |
+| `official_results` | Normerat resultat för helt autentiskt prov |
+| `user_statistics` | Dagsaggregat per delprov (trigger på svar) |
+| `xp_transactions` | XP-händelser med orsak, källa och regelversion. Trigger uppdaterar `profiles.xp_total`. |
+| `achievements`, `user_achievements` | Definitioner (synkas från `packages/gamification`) och upplåsningar |
+| `streaks`, `streak_days` | Streak-status, freezes och kalender (aktiv/räddad dag) |
+| `daily_goals`, `daily_challenges` | Dagsmål per användare och dagens gemensamma utmaning |
+
+### Förberett för senare (`…_social_ai.sql`)
+`friend_requests`, `friendships`, `challenges`, `challenge_participants`, `leaderboards` och `ai_evaluations`. Tabellerna har schema och RLS men används inte i MVP.
+
+## Funktioner och triggers
+- `handle_new_user()` skapar profil och streak vid registrering.
+- `on_answer_inserted()` uppdaterar `user_statistics` och `item_statistics`.
+- `on_xp_inserted()` räknar upp `profiles.xp_total`.
+- `check_answer_key_option()` kontrollerar att facit pekar på frågans eget alternativ.
+- `import_exam_document(doc jsonb)` importerar ett förberett dokument transaktionellt och idempotent (se `tools/importer`).
+- `is_challenge_participant(cid)` används i RLS utan rekursion.
+
+## Tester
+`supabase/tests/db.test.ts` testar RLS-isolering, att facit är dolt, triggers och import. `supabase/tests/server.test.ts` testar hela API:t mot databasen. Kör båda med `pnpm db:test`.

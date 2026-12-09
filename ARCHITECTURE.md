@@ -375,3 +375,19 @@ packages/ai
 | 006 | Append-only händelser + versionerade modeller | Uppdatera aggregat på plats | Historik bevaras, omräkning möjlig, enkel offline-synk. |
 | 007 | Bayesiansk grid-modell med känd gissningsparameter i v1, IRT först efter kalibrering | Procentomvandling, direkt full IRT | Kräver ingen kalibrerad data för att starta men är förberedd för IRT. |
 | 008 | Facit i separat tabell utan klientläsrätt | Facit i frågeobjektet | Förhindrar att facit läcker via API. |
+
+## 14. Ändringar under implementationen
+
+Följande beslut ändrades när MVP:n byggdes. Där de krockar med avsnitten ovan gäller de här.
+
+| Område | Planerat | Implementerat | Skäl |
+|---|---|---|---|
+| Serverlogik | Supabase Edge Functions | Next.js-routehandlers (`apps/web/app/api/[...path]`) som anropar ett ramverksoberoende paket (`packages/server`, `handleApi`) | En plats för drift (Vercel). Logiken kan testas utan ramverk, och mobilappen anropar samma API. Kan flyttas till Edge Functions utan ändrad logik. |
+| Autentisering mot API | Cookies/SSR-session | Supabase-JWT som `Authorization: Bearer` från både webb och mobil. Servern verifierar med `auth.getUser`. | Samma mekanism på alla plattformar. Inga cookies och inga CSRF-problem. |
+| Mobil styling | NativeWind | `StyleSheet` med delade tokens från `@hpq/ui` | Färre byggberoenden och samma tokens som webbens CSS-variabler |
+| Webb-styling | Tailwind | En global CSS med CSS-variabler genererade från `@hpq/ui` | Små komponenter som tokens styr. Inga extra byggsteg. |
+| Webbens datahämtning | Server Components | Klientkomponenter som anropar `/api` | Webben blir en PWA med samma API-kontrakt som mobilen (`@hpq/core` `Api`) |
+| Testdata | Alltid synligt | `app_config.include_test_content = auto`: TEST-frågor visas bara i delprov utan riktigt innehåll | Testdata försvinner automatiskt när riktiga prov importeras |
+| Achievements | Seedas i migration | Synkas från `packages/gamification` vid första användning | Definitionen finns på ett ställe |
+| Streak freeze | – | 1 freeze vid start. +1 när veckomålet klaras (max 3). Används automatiskt för missade dagar när användaren blir aktiv igen. | Enkel och förutsägbar regel |
+| Helt prov | – | Svaren sparas lokalt under provet och kan ändras inom provpasset. De skickas och rättas först vid inlämning. Obesvarade räknas som fel. | Speglar provets regler. Rättning visas inte under provet. |

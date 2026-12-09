@@ -75,15 +75,24 @@ for (const [path, text, name] of [
   await shot(name);
 }
 
-step('provläge (testprov)');
+step('helt prov (testprov)');
 await page.goto(BASE + '/prov');
-const startExam = page.getByRole('button', { name: 'Starta provet' }).first();
-if (await startExam.count()) {
-  await startExam.click();
-  await page.getByRole('button', { name: /Starta provpass 1/ }).click();
+await page.getByRole('button', { name: 'Starta provet' }).first().click();
+await page.waitForURL(/\/pass\/[0-9a-f-]+$/);
+page.on('dialog', (d) => d.accept());
+for (let pass = 1; pass <= 2; pass++) {
+  await page.getByRole('button', { name: `Starta provpass ${pass}` }).click();
   await page.getByRole('radio').first().click();
-  await shot('13-prov');
+  if (pass === 1) await shot('13-prov');
+  // Hoppa till sista uppgiften i provpasset och lämna in.
+  await page.getByText(/Översikt/).click();
+  const boxes = page.locator('details button');
+  await boxes.nth((await boxes.count()) - 1).click();
+  await page.getByRole('button', { name: 'Lämna in provpass' }).click();
 }
+await page.waitForURL('**/resultat', { timeout: 30000 });
+await page.getByText('Provresultat').waitFor();
+await shot('14-provresultat');
 
 await browser.close();
 const relevant = errors.filter((e) => !/favicon|Download the React DevTools/.test(e));

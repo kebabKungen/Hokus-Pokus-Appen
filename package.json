@@ -18,7 +18,7 @@
     "db:reset": "supabase db reset",
     "db:test": "pnpm --filter @hpq/db-tests test",
     "db:types": "supabase gen types typescript --local > packages/database/src/generated.ts",
-    "import": "pnpm --filter @hpq/importer start",
+    "import": "tsx tools/importer/src/cli.ts",
     "icons": "tsx tools/scripts/gen-icons.mts"
   },
   "devDependencies": {
