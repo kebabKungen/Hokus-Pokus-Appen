@@ -1,17 +1,21 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://DIN-APP.vercel.app",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://DITT-PROJEKT.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "DIN-ANON-NYCKEL"
-      }
+      "android": {
+        "buildType": "apk"
+      },
+      "environment": "preview"
     },
     "production": {
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "environment": "production"
     }
   }
 }

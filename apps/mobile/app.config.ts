@@ -4,6 +4,7 @@ import { BRAND, PALETTE } from '@hpq/brand';
 const config: ExpoConfig = {
   name: BRAND.appName,
   slug: BRAND.slug,
+  owner: 'kebabkungens-team',
   scheme: BRAND.scheme,
   version: '0.1.0',
   orientation: 'portrait',
@@ -21,7 +22,7 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: false },
   extra: {
-    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
+    eas: { projectId: process.env.EAS_PROJECT_ID ?? 'ae0031d8-2958-47ce-a386-93c888a2e6c7' },
   },
 };
 
