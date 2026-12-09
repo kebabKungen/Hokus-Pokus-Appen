@@ -1,0 +1,25 @@
+{
+  "name": "@hpq/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./anthropic": "./src/adapters/anthropic.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hpq/types": "workspace:*",
+    "zod": "^4.6.7",
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "typescript": "~6.0.3"
+  }
+}

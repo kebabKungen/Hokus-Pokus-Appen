@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { HP2011 } from '@hpq/types';
+import { gradeAnswer } from './grading';
+import { allocate, selectDailyChallenge, selectQuestions, type PoolItem } from './selection';
+import { buildExamPlan, rawScores, timeLimitFor } from './exam';
+import { summarizeBySection } from './summary';
+
+function rng(seed = 1) {
+  let a = seed;
+  return () => {
+    a = (a * 1664525 + 1013904223) % 4294967296;
+    return a / 4294967296;
+  };
+}
+
+describe('rättning', () => {
+  const key = { questionId: 'q1', questionVersion: 1, correctOptionId: 'o2', source: 'official_key' as const };
+  it('rätt, fel och obesvarat', () => {
+    expect(gradeAnswer({ questionId: 'q1', questionVersion: 1, selectedOptionId: 'o2' }, key).isCorrect).toBe(true);
+    expect(gradeAnswer({ questionId: 'q1', questionVersion: 1, selectedOptionId: 'o1' }, key).isCorrect).toBe(false);
+    expect(gradeAnswer({ questionId: 'q1', questionVersion: 1, selectedOptionId: null }, key).isCorrect).toBe(false);
+  });
+  it('vägrar fel fråga eller fel version', () => {
+    expect(() => gradeAnswer({ questionId: 'q2', questionVersion: 1, selectedOptionId: 'o2' }, key)).toThrow();
+    expect(() => gradeAnswer({ questionId: 'q1', questionVersion: 2, selectedOptionId: 'o2' }, key)).toThrow(/Versionskonflikt/);
+  });
+});
+
+describe('fördelning', () => {
+  it('jämn fördelning summerar till count', () => {
+    const a = allocate(['ORD', 'XYZ', 'KVA'], 10);
+    expect(Object.values(a).reduce((x, y) => x + y, 0)).toBe(10);
+  });
+  it('vikter styr fördelningen', () => {
+    const a = allocate(['ORD', 'XYZ'], 10, { ORD: 1, XYZ: 4 });
+    expect(a).toEqual({ ORD: 2, XYZ: 8 });
+  });
+  it('nollvikter faller tillbaka på jämn fördelning', () => {
+    expect(allocate(['ORD', 'XYZ'], 4, { ORD: 0, XYZ: 0 })).toEqual({ ORD: 2, XYZ: 2 });
+  });
+});
+
+describe('urval', () => {
+  const pool: PoolItem[] = [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `ord${i}`, section: 'ORD' as const })),
+    ...Array.from({ length: 6 }, (_, i) => ({ id: `las${i}`, section: 'LAS' as const, passageId: i < 3 ? 'pA' : 'pB', number: i })),
+  ];
+  const now = new Date('2026-12-01T00:00:00Z');
+
+  it('väljer rätt antal från rätt delprov utan dubbletter', () => {
+    const ids = selectQuestions({ pool, sections: ['ORD'], count: 5, history: [], now, rng: rng() });
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids.every((id) => id.startsWith('ord'))).toBe(true);
+  });
+
+  it('föredrar osedda frågor framför nyligen besvarade', () => {
+    const history = Array.from({ length: 8 }, (_, i) => ({ questionId: `ord${i}`, answeredAt: '2026-11-30T00:00:00Z', isCorrect: true }));
+    const ids = selectQuestions({ pool, sections: ['ORD'], count: 2, history, now, rng: rng() });
+    expect(ids.sort()).toEqual(['ord8', 'ord9']);
+  });
+
+  it('föredrar tidigare fel framför tidigare rätt', () => {
+    const history = Array.from({ length: 10 }, (_, i) => ({ questionId: `ord${i}`, answeredAt: '2026-10-01T00:00:00Z', isCorrect: i !== 4 }));
+    const ids = selectQuestions({ pool, sections: ['ORD'], count: 1, history, now, rng: rng() });
+    expect(ids).toEqual(['ord4']);
+  });
+
+  it('håller ihop frågor som delar passage', () => {
+    const ids = selectQuestions({ pool, sections: ['LAS'], count: 3, history: [], now, rng: rng(7) });
+    const passages = new Set(ids.map((id) => (Number(id.slice(3)) < 3 ? 'pA' : 'pB')));
+    expect(passages.size).toBe(1);
+  });
+
+  it('återanvänder frågor när banken tar slut', () => {
+    const history = pool.map((q) => ({ questionId: q.id, answeredAt: '2026-11-30T00:00:00Z', isCorrect: true }));
+    const ids = selectQuestions({ pool, sections: ['ORD'], count: 3, history, now, rng: rng() });
+    expect(ids).toHaveLength(3);
+  });
+
+  it('daglig utmaning är deterministisk per datum', () => {
+    const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const a = selectDailyChallenge(pool, '2026-12-01', 5, rng, hash);
+    const b = selectDailyChallenge(pool, '2026-12-01', 5, rng, hash);
+    const c = selectDailyChallenge(pool, '2026-12-02', 5, rng, hash);
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(c);
+    expect(a.every((id) => id.startsWith('ord'))).toBe(true);
+  });
+});
+
+describe('helt prov', () => {
+  it('bygger provpass i ordning med tidsgränser', () => {
+    const qs = [
+      { id: 'b', section: 'ORD' as const, pass: 1, number: 2 },
+      { id: 'a', section: 'ORD' as const, pass: 1, number: 1 },
+      { id: 'c', section: 'XYZ' as const, pass: 2, number: 1 },
+    ];
+    const plan = buildExamPlan(qs, { 1: 'verbal', 2: 'quant' }, HP2011);
+    expect(plan.items.map((i) => i.questionId)).toEqual(['a', 'b', 'c']);
+    expect(plan.passes).toHaveLength(2);
+    expect(plan.timeLimitSec).toBe(2 * 55 * 60);
+  });
+  it('råpoäng per del och tidsgräns för träning', () => {
+    expect(rawScores([
+      { section: 'ORD', isCorrect: true },
+      { section: 'XYZ', isCorrect: true },
+      { section: 'XYZ', isCorrect: false },
+    ])).toEqual({ verbal: 1, quant: 1 });
+    expect(timeLimitFor(['ORD', 'XYZ'], HP2011)).toBe(25 + 75);
+  });
+  it('sammanställning per delprov i standardordning', () => {
+    expect(summarizeBySection([
+      { section: 'XYZ', isCorrect: true },
+      { section: 'ORD', isCorrect: false },
+    ])).toEqual([
+      { section: 'ORD', answered: 1, correct: 0 },
+      { section: 'XYZ', answered: 1, correct: 1 },
+    ]);
+  });
+});

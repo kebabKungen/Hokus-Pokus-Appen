@@ -1,0 +1,83 @@
+import type { Api } from './contracts';
+
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
+/** Kastas när servern inte kan nås – klienten ska då köa svar lokalt. */
+export class OfflineError extends Error {
+  constructor(cause?: unknown) {
+    super('Ingen anslutning till servern');
+    this.name = 'OfflineError';
+    (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+export interface ApiClientOptions {
+  /** Bas-URL till API:t, t.ex. https://hp.example.com (tom sträng = samma origin). */
+  baseUrl: string;
+  /** Returnerar användarens access token (Supabase-JWT) eller null. */
+  getAccessToken: () => Promise<string | null>;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}
+
+export function createApiClient(opts: ApiClientOptions): Api {
+  const f = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  const base = opts.baseUrl.replace(/\/$/, '');
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const token = await opts.getAccessToken();
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 20000);
+    let res: Response;
+    try {
+      res = await f(`${base}/api${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+        credentials: 'include',
+      });
+    } catch (err) {
+      throw new OfflineError(err);
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await res.text();
+    const data = text ? (JSON.parse(text) as unknown) : null;
+    if (!res.ok) {
+      const msg = (data as { error?: string } | null)?.error ?? `HTTP ${res.status}`;
+      throw new ApiRequestError(msg, res.status, (data as { details?: unknown } | null)?.details);
+    }
+    return data as T;
+  }
+
+  return {
+    getDashboard: () => request('GET', '/dashboard'),
+    getStats: () => request('GET', '/stats'),
+    getProgress: () => request('GET', '/progress'),
+    getProfile: () => request('GET', '/profile'),
+    updateProfile: (update) => request('PATCH', '/profile', update),
+    createSession: (input) => request('POST', '/sessions', input),
+    getSession: (id) => request('GET', `/sessions/${encodeURIComponent(id)}`),
+    submitAnswers: (answers) => request('POST', '/answers', { answers }),
+    finishSession: (id) => request('POST', `/sessions/${encodeURIComponent(id)}/finish`),
+    abandonSession: (id) => request('POST', `/sessions/${encodeURIComponent(id)}/abandon`),
+    getSessionResult: (id) => request('GET', `/sessions/${encodeURIComponent(id)}/result`),
+    listExams: () => request('GET', '/exams'),
+    listSessions: () => request('GET', '/sessions'),
+    sectionHistory: (section) => request('GET', `/history/${section}`),
+    exportData: () => request('GET', '/export'),
+  };
+}
