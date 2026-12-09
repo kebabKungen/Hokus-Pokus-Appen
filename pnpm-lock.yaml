@@ -331,6 +331,9 @@ importers:
 
   supabase/tests:
     dependencies:
+      '@hpq/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hpq/database':
         specifier: workspace:*
         version: link:../../packages/database
