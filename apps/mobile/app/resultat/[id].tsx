@@ -44,7 +44,7 @@ export default function Result() {
               <T size="sm">Verbal {formatHp(r.official.normedVerbal)} · Kvantitativ {formatHp(r.official.normedQuant)}</T>
             </>
           ) : (
-            <T size="sm">Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng kräver provets normeringstabell.</T>
+            <T size="sm">Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng kräver hela provet (prov utan ELF normeras inte) och dess normeringstabell.</T>
           )}
         </Card>
       )}

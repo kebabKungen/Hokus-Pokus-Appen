@@ -1,4 +1,4 @@
-import type { ExamFormat, Part } from '@hpq/types';
+import { SECTIONS, SECTIONS_BY_PART, type ExamFormat, type Part, type SectionCode } from '@hpq/types';
 import { roundToStep } from './math';
 
 /**
@@ -104,6 +104,19 @@ export interface OfficialResult {
   normedTotal: number | null;
   verbalTableId: string | null;
   quantTableId: string | null;
+}
+
+/**
+ * Sant om en del (verbal/kvantitativ) innehåller alla uppgifter som formatet
+ * föreskriver. Bara då får officiell normering användas: en del utan t.ex. ELF
+ * skulle annars jämföras mot en tabell gjord för 80 uppgifter.
+ */
+export function isCompletePart(sections: SectionCode[], part: Part, format: ExamFormat): boolean {
+  for (const sec of SECTIONS_BY_PART[part]) {
+    const have = sections.filter((s) => s === sec).length;
+    if (have < format.itemsPerExam[sec]) return false;
+  }
+  return sections.some((s) => SECTIONS[s].part === part);
 }
 
 /** Officiellt normerat resultat för ett helt autentiskt prov. */

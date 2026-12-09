@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HP2011 } from '@hpq/types';
+import { DEFAULT_EXAM_FORMAT, HP2011, type SectionCode } from '@hpq/types';
 import {
   combineParts,
+  isCompletePart,
   computeOfficialResult,
   lookupNormed,
   normedContinuous,
@@ -85,5 +86,24 @@ describe('empirisk svårighet', () => {
     const hard = estimateItemDifficulty({ responses: 200, correct: 70, optionCount: 4 })!;
     expect(hard.b).toBeGreaterThan(easy.b);
     expect(hard.bSd).toBeGreaterThan(0);
+  });
+});
+
+describe('isCompletePart', () => {
+  const full = (sec: SectionCode, n: number) => Array.from({ length: n }, () => sec);
+  const verbal = [...full('ORD', 20), ...full('LAS', 20), ...full('MEK', 20), ...full('ELF', 20)];
+  const quant = [...full('XYZ', 24), ...full('KVA', 20), ...full('NOG', 12), ...full('DTK', 24)];
+  it('helt prov är komplett i båda delarna', () => {
+    expect(isCompletePart([...verbal, ...quant], 'verbal', DEFAULT_EXAM_FORMAT)).toBe(true);
+    expect(isCompletePart([...verbal, ...quant], 'quant', DEFAULT_EXAM_FORMAT)).toBe(true);
+  });
+  it('prov utan ELF normeras inte verbalt, men kvantitativt', () => {
+    const noElf = verbal.filter((s) => s !== 'ELF');
+    expect(isCompletePart([...noElf, ...quant], 'verbal', DEFAULT_EXAM_FORMAT)).toBe(false);
+    expect(isCompletePart([...noElf, ...quant], 'quant', DEFAULT_EXAM_FORMAT)).toBe(true);
+  });
+  it('en saknad uppgift räcker för att fälla', () => {
+    expect(isCompletePart(quant.slice(1), 'quant', DEFAULT_EXAM_FORMAT)).toBe(false);
+    expect(isCompletePart([], 'quant', DEFAULT_EXAM_FORMAT)).toBe(false);
   });
 });

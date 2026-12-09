@@ -61,7 +61,7 @@ function Result() {
             </>
           ) : (
             <p className="small">
-              Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng visas när provets officiella normeringstabell finns importerad.
+              Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng visas bara när hela provet finns med och dess officiella normeringstabell är importerad. Prov utan ELF (engelska texterna publiceras inte) normeras därför inte.
             </p>
           )}
         </div>

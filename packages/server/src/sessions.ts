@@ -24,7 +24,7 @@ import {
   type ExamPassInfo,
 } from '@hpq/question-engine';
 import { localDateKey, xpForAnswer, xpForSession, type XpReason } from '@hpq/gamification';
-import { computeOfficialResult, createRng, fnv1a, type NormTable } from '@hpq/scoring';
+import { computeOfficialResult, createRng, isCompletePart, fnv1a, type NormTable } from '@hpq/scoring';
 import { targetedWeights, type SectionSignal } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
 import { loadAnswerKeys, loadPool, loadQuestions } from './content';
@@ -426,7 +426,7 @@ async function officialFor(ctx: ServerContext, row: SessionRow, graded: { sectio
   const raw = rawScores(graded);
   const { data: qs } = await ctx.db
     .from('questions')
-    .select('id, provenance')
+    .select('id, provenance, section')
     .in('id', items.map((i) => i.questionId));
   const authentic = exam?.provenance === 'OFFICIAL' && (qs ?? []).every((q) => q.provenance === 'OFFICIAL');
   const { data: norms } = await ctx.db
@@ -434,9 +434,15 @@ async function officialFor(ctx: ServerContext, row: SessionRow, graded: { sectio
     .select('part, raw_min, raw_max, normed')
     .eq('exam_id', row.exam_id)
     .order('raw_min');
+  // En del normeras bara om provet innehåller alla dess uppgifter. Saknas t.ex.
+  // ELF (UHR publicerar inte de engelska texterna) skulle råpoängen annars
+  // slås upp i en tabell gjord för 80 uppgifter och ge ett felaktigt resultat.
+  const qSection = new Map((qs ?? []).map((q) => [q.id, q.section as SectionCode]));
+  const sections = items.map((i) => qSection.get(i.questionId)).filter((x): x is SectionCode => !!x);
+  const fullPart = (part: Part) => isCompletePart(sections, part, DEFAULT_EXAM_FORMAT);
   const table = (part: Part): NormTable | null => {
     const entries = (norms ?? []).filter((n) => n.part === part);
-    if (!authentic || entries.length === 0) return null;
+    if (!authentic || entries.length === 0 || !fullPart(part)) return null;
     return {
       id: `${row.exam_id}:${part}`,
       examId: row.exam_id,
