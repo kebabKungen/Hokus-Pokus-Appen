@@ -1,6 +1,7 @@
 # HP Quest – Arkitektur
 
 > Status: **UTKAST – väntar på godkännande.** Ingen funktionalitet är implementerad.
+> **Användning: endast personligt bruk** (en användare, ingen distribution). Flerkontoarkitekturen behålls eftersom den är billig och håller dörren öppen.
 > Arbetsnamn: *HP Quest*. Namn, färger, maskot och texter samlas i `packages/brand` så att identiteten kan bytas utan kodändringar i övrigt.
 
 Det här dokumentet beskriver *hur* systemet är byggt. *Vad* som byggs och i vilken ordning finns i [PLAN.md](./PLAN.md).
@@ -24,7 +25,7 @@ Det här dokumentet beskriver *hur* systemet är byggt. *Vad* som byggs och i vi
 | Backend | **Supabase**: Postgres, Auth, Storage, Realtime, Edge Functions (Deno) | Ett hanterat paket med RLS. Kritiska beräkningar i Postgres-funktioner/Edge Functions. |
 | Offline-lagring | expo-sqlite (mobil), IndexedDB via `idb` (webb) bakom gemensamt `LocalStore`-interface | Se §9. |
 | Tester | Vitest (paket), Jest + RNTL (mobil), Playwright (webb E2E), pgTAP (databas/RLS), Maestro (mobil E2E, senare) | |
-| Observability | Sentry (fel + prestanda, båda appar), PostHog (produktanalys, EU-hosting) | |
+| Observability | Sentry gratisnivå (valfritt) | Produktanalys behövs inte vid personligt bruk. |
 | CI/CD | GitHub Actions + EAS Build/Submit + Vercel (webb) + Supabase CLI-migrationer | |
 
 **Versioner** låses i lockfilen när arbetet startar (senaste stabila Expo SDK, Next.js och Supabase CLI vid den tidpunkten).
@@ -108,7 +109,7 @@ hp-quest/
 │  └─ seed/                   tydligt märkt TESTDATA
 ├─ tools/
 │  └─ importer/               CLI för provimport (PDF/JSON/CSV → kanoniskt format)
-├─ content/                   importerade prov i kanoniskt JSON (ej i publikt repo om rättigheter saknas)
+├─ content/                   importerade prov i kanoniskt JSON + media – i .gitignore, aldrig i Git
 ├─ docs/
 │  ├─ adr/                    Architecture Decision Records
 │  └─ design/                 designsystem, vyskisser
@@ -157,7 +158,7 @@ item_statistics      per fråga: n_svar, p_correct, svarsfördelning, kalibrerad
 
 - `answer_keys` är separat från `questions` så att facit **aldrig** skickas till klienten innan svar lämnats (RLS: ingen läsrätt för `authenticated`; rättning sker i Edge Function/`security definer`-RPC).
 - `questions.provenance` ∈ `OFFICIAL | ORIGINAL | IMPORTED | TEST`. Kravspecen har tre typer; `TEST` läggs till för testdata så att den aldrig kan förväxlas med riktigt innehåll.
-- `questions.rights_status` ∈ `unknown | internal_only | licensed | own`. Endast `licensed`/`own` är synliga för vanliga användare (RLS + vy `published_questions`).
+- `questions.rights_status` ∈ `unknown | personal_use | licensed | own`. Vilka statusar som är synliga styrs av instansens konfiguration (`content_policy`): i din privata instans visas `personal_use`; om appen någon gång delas krävs `licensed`/`own` (RLS + vy `published_questions`).
 - Constraint: `provenance = 'OFFICIAL'` kräver `exam_id`, `source_id` och en `answer_keys`-rad med `source = 'official_key'` (kontrolleras vid publicering via trigger).
 - `exams` + `exam_sections` modellerar riktig provstruktur, inklusive att ett provpass kan vara oormerat utprövningspass.
 
@@ -267,7 +268,7 @@ källa (PDF / JSON / CSV)
     facit finns och pekar på giltigt alternativ,
     media refererade, dubbletter                           → valideringsrapport
   → Manuell granskning i admin-vy (side-by-side med PDF)
-  → Loader → import_batch (status IMPORTED, rights_status=unknown)
+  → Loader → import_batch (status IMPORTED, rights_status=personal_use)
   → Verifiering: officiellt facit matchat + rättighetsbeslut → OFFICIAL + licensed
 ```
 
@@ -275,7 +276,7 @@ källa (PDF / JSON / CSV)
 - PDF-tolkning är aldrig helt pålitlig → manuell granskning är ett obligatoriskt steg, och provenance stannar på `IMPORTED` tills den är klar.
 - Facit och normeringstabeller importeras separat (UHR publicerar dem som egna dokument) och kopplas till provtillfället.
 - Media (diagram, kartor, tabeller) lagras i Supabase Storage med signed URLs; tabeller lagras helst som strukturerad data + bild som fallback (tillgänglighet).
-- **Rättigheter:** se riskanalys i PLAN.md. Materialet distribueras inte till användare förrän `rights_status` är satt av en ansvarig människa.
+- **Rättigheter:** personligt bruk (se PLAN.md §1a). Provmaterial går direkt från din dator till privat Supabase Storage via importer-CLI:t; det passerar aldrig Git. En CI-kontroll stoppar commits av PDF:er och filer under `content/`.
 
 ---
 
@@ -346,7 +347,8 @@ packages/ai
 - Rate limiting: per användare i Edge Functions (Postgres-baserad token bucket), plus Supabase Auth-skydd.
 - Zod-validering av all indata server-side.
 - Inga hemligheter i klientpaket (CI-kontroll som söker efter nyckelmönster i bundles).
-- GDPR: dataexport och kontoborttagning, EU-region för Supabase, personuppgiftsbiträdesavtal för Sentry/PostHog/AI-leverantörer.
+- Registrering stängs (Supabase Auth: disable signups) efter att ditt konto skapats.
+- Dataexport och schemalagd backup av träningsdata; EU-region för Supabase.
 
 ---
 
