@@ -71,6 +71,16 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15))
 
+  packages/database:
+    dependencies:
+      '@supabase/supabase-js':
+        specifier: ^2.120.0
+        version: 2.120.0(@opentelemetry/api@1.10.0)
+    devDependencies:
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   packages/gamification:
     dependencies:
       '@hpq/types':
@@ -110,6 +120,43 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15))
 
+  packages/server:
+    dependencies:
+      '@hpq/core':
+        specifier: workspace:*
+        version: link:../core
+      '@hpq/database':
+        specifier: workspace:*
+        version: link:../database
+      '@hpq/gamification':
+        specifier: workspace:*
+        version: link:../gamification
+      '@hpq/question-engine':
+        specifier: workspace:*
+        version: link:../question-engine
+      '@hpq/scoring':
+        specifier: workspace:*
+        version: link:../scoring
+      '@hpq/types':
+        specifier: workspace:*
+        version: link:../types
+      '@supabase/supabase-js':
+        specifier: ^2.120.0
+        version: 2.120.0(@opentelemetry/api@1.10.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.7
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15))
+
   packages/types:
     dependencies:
       zod:
@@ -137,6 +184,16 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15))
 
   supabase/tests:
+    dependencies:
+      '@hpq/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@hpq/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@hpq/types':
+        specifier: workspace:*
+        version: link:../../packages/types
     devDependencies:
       '@supabase/supabase-js':
         specifier: ^2.120.0

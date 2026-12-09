@@ -13,5 +13,10 @@
     "pg": "^8.23.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@hpq/server": "workspace:*",
+    "@hpq/database": "workspace:*",
+    "@hpq/types": "workspace:*"
   }
 }
