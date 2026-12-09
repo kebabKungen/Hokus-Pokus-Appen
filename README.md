@@ -103,7 +103,8 @@ node apps/web/e2e/smoke.mjs
 3. *(Valfritt)* Lägg in testfrågorna så att du kan prova appen innan du importerar riktiga prov. Kör innehållet i `supabase/seed.sql` i Supabase-panelens **SQL Editor**. Testfrågorna döljs automatiskt i träningen när riktiga frågor finns i samma delprov.
 4. **Authentication → URL Configuration:** sätt *Site URL* till din Vercel-adress, till exempel `https://hp-quest-xyz.vercel.app`.
 5. **Authentication → Providers → Email:** stäng gärna av *Confirm email*, eftersom appen bara är för dig. Annars måste du bekräfta e-posten första gången.
-6. Hämta nycklarna under **Project Settings → API**: `URL`, `anon`-nyckeln och `service_role`-nyckeln.
+6. **Lås appen till dig:** registrera ditt konto i appen först. Stäng sedan av **Authentication → Sign In / Providers → Allow new users to sign up**. Då kan ingen annan skapa konto.
+7. Hämta nycklarna under **Project Settings → API**: `URL`, `anon`-nyckeln och `service_role`-nyckeln.
 
 > `service_role`-nyckeln ger full åtkomst till databasen. Lägg den **bara** i serverns miljövariabler (Vercel), aldrig i mobilappen, i kod eller i Git.
 
@@ -117,6 +118,7 @@ node apps/web/e2e/smoke.mjs
    | `NEXT_PUBLIC_SUPABASE_URL` | Projektets URL |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `anon`-nyckeln |
    | `SUPABASE_SERVICE_ROLE_KEY` | `service_role`-nyckeln (**endast** här) |
+   | `ALLOWED_EMAILS` | Din e-postadress (flera separeras med komma). Bara dessa konton släpps in. Saknas den svarar API:t 503. |
 4. Klicka **Deploy**. Testa sedan att `https://<din-app>.vercel.app/api/health` svarar `{"ok":true}`.
 
 Sidorna är markerade `noindex`, så sökmotorer indexerar dem inte.
@@ -189,7 +191,8 @@ content/            Lokalt provmaterial (ignoreras av Git)
 
 - Facit skickas aldrig till klienten före svar. All rättning, XP, streak och estimatberäkning sker på servern.
 - Svar är idempotenta händelser med klientgenererat UUID. Offline-svar köas och skickas när nätet är tillbaka.
-- RLS är på för alla tabeller. Användare ser bara sin egen data.
+- RLS är på för alla tabeller. Användare ser bara sin egen data. Provinnehåll (frågor, bilder, facit, normer) kan inte läsas direkt från databasen, inte ens av inloggade. Det lämnas bara ut via servern.
+- Personligt bruk: servern släpper bara in konton i `ALLOWED_EMAILS`. Nya registreringar stängs av i Supabase. Det skyddar importerat UHR-material från andra.
 - `service_role` och eventuella AI-nycklar finns bara i serverns miljö.
 
 ## Varumärke

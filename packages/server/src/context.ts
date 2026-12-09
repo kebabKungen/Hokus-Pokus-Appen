@@ -3,6 +3,21 @@ import type { DB } from '@hpq/database';
 export interface ServerContext {
   db: DB;
   now: () => Date;
+  /**
+   * E-postadresser som får använda API:t (gemener). Appen är för personligt
+   * bruk: andra konton nekas även om de lyckas registrera sig. Saknas listan
+   * släpps alla inloggade in (endast för lokal utveckling och tester).
+   */
+  allowedEmails?: string[];
+}
+
+/** Tolkar ALLOWED_EMAILS ("a@x.se, b@y.se") till en lista i gemener. */
+export function parseAllowedEmails(value: string | undefined | null): string[] | undefined {
+  const list = (value ?? '')
+    .split(/[,;\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.length ? list : undefined;
 }
 
 export class HttpError extends Error {
@@ -42,5 +57,8 @@ export async function authenticate(ctx: ServerContext, authorization: string | n
   if (!token) throw new HttpError(401, 'Inte inloggad');
   const { data, error } = await ctx.db.auth.getUser(token);
   if (error || !data.user) throw new HttpError(401, 'Ogiltig eller utgången inloggning');
+  if (ctx.allowedEmails && !ctx.allowedEmails.includes((data.user.email ?? '').toLowerCase())) {
+    throw new HttpError(403, 'Det här kontot har inte behörighet till appen');
+  }
   return data.user.id;
 }

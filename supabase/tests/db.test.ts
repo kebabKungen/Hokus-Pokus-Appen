@@ -44,11 +44,13 @@ describe('konton', () => {
 });
 
 describe('RLS – innehåll', () => {
-  it('inloggad kan läsa frågor och alternativ', async () => {
-    const { data, error } = await a.client.from('questions').select('id, section, question_options(label, text)').limit(5);
-    expect(error).toBeNull();
-    expect(data!.length).toBe(5);
-    expect(data![0]!.question_options.length).toBeGreaterThanOrEqual(4);
+  it('klienter kan inte läsa provinnehåll direkt (bara via servern)', async () => {
+    for (const table of ['questions', 'question_options', 'passages', 'question_media', 'exams', 'exam_sections', 'content_sources', 'daily_challenges', 'published_questions']) {
+      const { data } = await a.client.from(table).select('*').limit(1);
+      expect(data ?? [], table).toEqual([]);
+    }
+    const files = await a.client.storage.from('question-media').list();
+    expect(files.data ?? []).toEqual([]);
   });
 
   it('facit, normer, statistik och importer är osynliga för klienter', async () => {
@@ -62,13 +64,6 @@ describe('RLS – innehåll', () => {
     const anon = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
     const { data } = await anon.from('questions').select('id').limit(1);
     expect(data ?? []).toEqual([]);
-  });
-
-  it('innehåll med otillåten rättighetsstatus döljs', async () => {
-    await db.query(`update questions set rights_status = 'unknown' where id = $1`, [questionId]);
-    const { data } = await a.client.from('questions').select('id').eq('id', questionId);
-    expect(data).toEqual([]);
-    await db.query(`update questions set rights_status = 'own' where id = $1`, [questionId]);
   });
 });
 

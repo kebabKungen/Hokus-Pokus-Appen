@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@hpq/database';
-import { handleApi, type ServerContext } from '@hpq/server';
+import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
 import type { AnswerEvent, SessionPayload, SessionResult, SubmitAnswersResult } from '@hpq/types';
 import type { DashboardData, ProgressData, StatsData } from '@hpq/core';
 import { localEnv } from './env';
@@ -225,6 +225,18 @@ describe('API', () => {
     const { data } = await other.auth.signUp({ email: `test-srv-b${Date.now()}@example.com`, password: 'hemligt-lösenord-123' });
     const r = await handleApi(ctx, { method: 'GET', path: `/sessions/${session.id}`, authorization: `Bearer ${data.session!.access_token}` });
     expect(r.status).toBe(404);
+  });
+
+  it('ALLOWED_EMAILS: andra konton nekas (403), tillåtna släpps in', async () => {
+    const other = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
+    const email = `test-srv-c${Date.now()}@example.com`;
+    const { data } = await other.auth.signUp({ email, password: 'hemligt-lösenord-123' });
+    const auth = `Bearer ${data.session!.access_token}`;
+    const locked: ServerContext = { ...ctx, allowedEmails: parseAllowedEmails('nagon.annan@example.com') };
+    expect((await handleApi(locked, { method: 'GET', path: '/profile', authorization: auth })).status).toBe(403);
+    const open: ServerContext = { ...ctx, allowedEmails: parseAllowedEmails(` X@y.se, ${email.toUpperCase()} `) };
+    expect((await handleApi(open, { method: 'GET', path: '/profile', authorization: auth })).status).toBe(200);
+    expect(parseAllowedEmails('  ')).toBeUndefined();
   });
 
   it('raderar kontot', async () => {
