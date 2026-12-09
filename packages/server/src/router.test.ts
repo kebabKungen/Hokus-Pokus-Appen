@@ -8,7 +8,7 @@ const ctx = {
 
 describe('router', () => {
   it('health kräver ingen inloggning', async () => {
-    expect(await handleApi(ctx, { method: 'GET', path: '/health', authorization: null })).toEqual({ status: 200, body: { ok: true } });
+    expect(await handleApi(ctx, { method: 'GET', path: '/health', authorization: null })).toEqual({ status: 200, body: { ok: true, ai: false } });
   });
   it('okänd sökväg och fel metod', async () => {
     expect((await handleApi(ctx, { method: 'GET', path: '/finns-inte', authorization: null })).status).toBe(404);

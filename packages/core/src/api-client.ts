@@ -67,6 +67,7 @@ export function createApiClient(opts: ApiClientOptions): Api {
   return {
     getDashboard: () => request('GET', '/dashboard'),
     getStats: () => request('GET', '/stats'),
+    health: () => request('GET', '/health'),
     getProgress: () => request('GET', '/progress'),
     getProfile: () => request('GET', '/profile'),
     updateProfile: (update) => request('PATCH', '/profile', update),
@@ -76,6 +77,8 @@ export function createApiClient(opts: ApiClientOptions): Api {
     finishSession: (id) => request('POST', `/sessions/${encodeURIComponent(id)}/finish`),
     abandonSession: (id) => request('POST', `/sessions/${encodeURIComponent(id)}/abandon`),
     getSessionResult: (id) => request('GET', `/sessions/${encodeURIComponent(id)}/result`),
+    explainQuestion: (sessionId, questionId) =>
+      request('POST', `/sessions/${encodeURIComponent(sessionId)}/explain`, { questionId }),
     listExams: () => request('GET', '/exams'),
     listSessions: () => request('GET', '/sessions'),
     sectionHistory: (section) => request('GET', `/history/${section}`),

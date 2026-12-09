@@ -172,7 +172,21 @@ export interface ApiError {
   details?: unknown;
 }
 
+/** AI-förklaring av en fråga. Facit är alltid sanningskällan; AI rättar aldrig. */
+export interface QuestionExplanation {
+  questionId: string;
+  cached: boolean;
+  explanation: {
+    correctOptionLabel: string;
+    summary: string;
+    steps: string[];
+    whyOthersAreWrong: { optionLabel: string; reason: string }[];
+    tip: string | null;
+  };
+}
+
 export interface Api {
+  health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
   getStats(): Promise<StatsData>;
   getProgress(): Promise<ProgressData>;
@@ -184,6 +198,7 @@ export interface Api {
   finishSession(id: string): Promise<SessionResult>;
   abandonSession(id: string): Promise<{ ok: true }>;
   getSessionResult(id: string): Promise<SessionResult>;
+  explainQuestion(sessionId: string, questionId: string): Promise<QuestionExplanation>;
   listExams(): Promise<ExamListItem[]>;
   listSessions(): Promise<SessionHistoryItem[]>;
   sectionHistory(section: SectionCode): Promise<QuestionHistoryItem[]>;

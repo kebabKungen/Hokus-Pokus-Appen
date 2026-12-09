@@ -119,6 +119,7 @@ node apps/web/e2e/smoke.mjs
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `anon`-nyckeln |
    | `SUPABASE_SERVICE_ROLE_KEY` | `service_role`-nyckeln (**endast** här) |
    | `ALLOWED_EMAILS` | Din e-postadress (flera separeras med komma). Bara dessa konton släpps in. Saknas den svarar API:t 503. |
+   | `ANTHROPIC_API_KEY` | *Valfri.* Slår på AI-förklaringar (se [AI_INTEGRATION.md](AI_INTEGRATION.md)) |
 4. Klicka **Deploy**. Testa sedan att `https://<din-app>.vercel.app/api/health` svarar `{"ok":true}`.
 
 Sidorna är markerade `noindex`, så sökmotorer indexerar dem inte.
@@ -179,7 +180,7 @@ packages/question-engine  Frågeval, rättning, helt prov
 packages/core       API-kontrakt, API-klient, offline-kö, rekommendationer
 packages/server     Serverlogik bakom /api (autentisering, rättning, XP, statistik)
 packages/database   Typad Supabase-klient (genererade typer)
-packages/ai         AI-lager (förberett, inte aktiverat, se AI_INTEGRATION.md)
+packages/ai         AI-lager: förklaringar slås på med ANTHROPIC_API_KEY (se AI_INTEGRATION.md)
 packages/brand      Namn, färger, maskot – byt varumärke här
 packages/ui         Designtokens (färger, avstånd, typografi)
 supabase/           Migrationer, testdata, integrationstester

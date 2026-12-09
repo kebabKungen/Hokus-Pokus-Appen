@@ -1,3 +1,5 @@
+import { AIClient } from '@hpq/ai';
+import { AnthropicProvider } from '@hpq/ai/anthropic';
 import { createAdminClient } from '@hpq/database';
 import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
 
@@ -5,7 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // Stockholm – samma region som databasen bör ligga i (kortare svarstider).
 export const preferredRegion = ['arn1'];
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 let ctx: ServerContext | null = null;
 function context(): ServerContext {
@@ -13,9 +15,29 @@ function context(): ServerContext {
     const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error('SUPABASE_URL och SUPABASE_SERVICE_ROLE_KEY måste vara satta');
-    ctx = { db: createAdminClient(url, key), now: () => new Date(), allowedEmails: parseAllowedEmails(process.env.ALLOWED_EMAILS) };
+    ctx = {
+      db: createAdminClient(url, key),
+      now: () => new Date(),
+      allowedEmails: parseAllowedEmails(process.env.ALLOWED_EMAILS),
+      ...aiConfig(),
+    };
   }
   return ctx;
+}
+
+/** AI aktiveras bara när ANTHROPIC_API_KEY finns (endast i serverns miljö). */
+function aiConfig(): Pick<ServerContext, 'ai' | 'aiMonthlyBudgetUsd'> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey || process.env.AI_ENABLED === 'false') return {};
+  const budget = Number(process.env.AI_MONTHLY_BUDGET_USD ?? '5');
+  return {
+    ai: new AIClient(new AnthropicProvider({ apiKey, model: process.env.AI_MODEL || undefined }), {
+      rateLimitPerMinute: 10,
+      maxRetries: 1,
+      log: (e) => console.info('[ai]', JSON.stringify(e)),
+    }),
+    aiMonthlyBudgetUsd: Number.isFinite(budget) && budget >= 0 ? budget : 5,
+  };
 }
 
 async function handle(req: Request, { params }: { params: Promise<{ path: string[] }> }) {

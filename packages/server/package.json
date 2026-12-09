@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hpq/ai": "workspace:*",
     "@hpq/core": "workspace:*",
     "@hpq/database": "workspace:*",
     "@hpq/gamification": "workspace:*",

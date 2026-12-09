@@ -1,6 +1,7 @@
-import { ZodError } from 'zod';
+import { ZodError, z } from 'zod';
 import { createSessionInputSchema, profileUpdateSchema, submitAnswersInputSchema, type SectionCode } from '@hpq/types';
 import { authenticate, HttpError, type ServerContext } from './context';
+import { explainQuestion } from './explain';
 import { abandonSession, createSession, finishSession, getSession, getSessionResult, submitAnswers } from './sessions';
 import {
   deleteAccount,
@@ -41,6 +42,11 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/sessions\/([\w-]+)$/, handler: (c, u, p) => getSession(c, u, p[0]!) },
   { method: 'POST', pattern: /^\/sessions\/([\w-]+)\/finish$/, handler: (c, u, p) => finishSession(c, u, p[0]!) },
   { method: 'POST', pattern: /^\/sessions\/([\w-]+)\/abandon$/, handler: (c, u, p) => abandonSession(c, u, p[0]!) },
+  {
+    method: 'POST',
+    pattern: /^\/sessions\/([\w-]+)\/explain$/,
+    handler: (c, u, p, b) => explainQuestion(c, u, p[0]!, explainInputSchema.parse(b).questionId),
+  },
   { method: 'GET', pattern: /^\/sessions\/([\w-]+)\/result$/, handler: (c, u, p) => getSessionResult(c, u, p[0]!) },
   { method: 'POST', pattern: /^\/answers$/, handler: (c, u, _p, b) => submitAnswers(c, u, submitAnswersInputSchema.parse(b).answers) },
   { method: 'GET', pattern: /^\/exams$/, handler: (c, u) => listExams(c, u) },
@@ -49,12 +55,14 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'DELETE', pattern: /^\/account$/, handler: (c, u) => deleteAccount(c, u) },
 ];
 
+const explainInputSchema = z.object({ questionId: z.uuid() });
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function handleApi(ctx: ServerContext, req: ApiRequest): Promise<ApiResponse> {
   try {
     const path = req.path.replace(/\/+$/, '') || '/';
-    if (path === '/health') return { status: 200, body: { ok: true } };
+    if (path === '/health') return { status: 200, body: { ok: true, ai: !!ctx.ai } };
     const matching = routes.filter((r) => r.pattern.test(path));
     if (matching.length === 0) return { status: 404, body: { error: 'Okänd endpoint' } };
     const route = matching.find((r) => r.method === req.method);

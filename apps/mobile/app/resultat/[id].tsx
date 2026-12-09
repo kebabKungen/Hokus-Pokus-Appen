@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { SESSION_MODE_LABELS, formatHp, formatHpDelta, formatPercent, type SectionCode } from '@hpq/types';
 import { Bar, Button, Card, ErrorView, Loading, Mascot, Row, Screen, SectionPill, T } from '@/components';
 import { getApi } from '@/client';
+import { Explain, useAiEnabled } from '@/Explain';
 import { QuestionView } from '@/QuestionView';
 import { useStartSession } from '@/start';
 import { useColors } from '@/theme';
@@ -18,6 +19,7 @@ export default function Result() {
   }, [id]);
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
+  const ai = useAiEnabled();
   if (loading && !data) return <Loading />;
   if (!data) return <Screen><ErrorView message={error ?? ''} retry={reload} /></Screen>;
   const { result: r, session: s } = data;
@@ -92,6 +94,7 @@ export default function Result() {
                 disabled
               />
             )}
+            {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
           </Card>
         );
       })}

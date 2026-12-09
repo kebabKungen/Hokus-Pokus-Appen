@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { SECTIONS, SESSION_MODE_LABELS, formatDuration, formatHp, formatHpDelta, formatPercent, type SectionCode } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
+import { Explain, useAiEnabled } from '@/components/Explain';
 import { Mascot } from '@/components/Mascot';
 import { QuestionView } from '@/components/QuestionView';
 import { AchievementToasts, Bar, ErrorBox, Loading, SectionPill, iconFor } from '@/components/ui';
@@ -21,6 +22,7 @@ function Result() {
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
   const [onlyWrong, setOnlyWrong] = useState(false);
+  const ai = useAiEnabled();
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? ''} retry={reload} />;
   const { result: r, session: s } = data;
@@ -125,6 +127,7 @@ function Result() {
                   disabled
                 />
               )}
+              {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
             </div>
           );
         })}

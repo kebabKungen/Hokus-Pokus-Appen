@@ -59,6 +59,11 @@ step('resultat');
 await page.waitForURL('**/resultat');
 await page.getByText('Per delprov').waitFor();
 await shot('05-resultat');
+if (process.env.EXPECT_AI === '1') {
+  step('AI-knapp i genomgången');
+  await page.getByRole('button', { expanded: false }).first().click();
+  await page.getByRole('button', { name: /Förklara/ }).waitFor();
+}
 
 for (const [path, text, name] of [
   ['/statistik', 'Delprov', '06-statistik'],

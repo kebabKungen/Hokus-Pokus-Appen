@@ -1,3 +1,4 @@
+import type { AIClient } from '@hpq/ai';
 import type { DB } from '@hpq/database';
 
 export interface ServerContext {
@@ -9,6 +10,17 @@ export interface ServerContext {
    * släpps alla inloggade in (endast för lokal utveckling och tester).
    */
   allowedEmails?: string[];
+  /** AI-klient (budget, kvoter). Saknas den är AI-funktionerna avstängda. */
+  ai?: AIClient;
+  /** Månadsbudget för AI i USD (summeras från ai_evaluations). */
+  aiMonthlyBudgetUsd?: number;
+}
+
+/** Exakt adress, eller hel domän om posten börjar med "@" (t.ex. "@example.com"). */
+export function isAllowedEmail(allowed: string[], email: string | undefined | null): boolean {
+  const e = (email ?? '').toLowerCase();
+  if (!e.includes('@')) return false;
+  return allowed.some((a) => (a.startsWith('@') ? e.endsWith(a) : e === a));
 }
 
 /** Tolkar ALLOWED_EMAILS ("a@x.se, b@y.se") till en lista i gemener. */
@@ -57,7 +69,7 @@ export async function authenticate(ctx: ServerContext, authorization: string | n
   if (!token) throw new HttpError(401, 'Inte inloggad');
   const { data, error } = await ctx.db.auth.getUser(token);
   if (error || !data.user) throw new HttpError(401, 'Ogiltig eller utgången inloggning');
-  if (ctx.allowedEmails && !ctx.allowedEmails.includes((data.user.email ?? '').toLowerCase())) {
+  if (ctx.allowedEmails && !isAllowedEmail(ctx.allowedEmails, data.user.email)) {
     throw new HttpError(403, 'Det här kontot har inte behörighet till appen');
   }
   return data.user.id;

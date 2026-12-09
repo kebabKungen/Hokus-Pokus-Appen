@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@hpq/database';
-import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
+import { handleApi, isAllowedEmail, parseAllowedEmails, type ServerContext } from '@hpq/server';
+import { AIClient, MockProvider, type GenerateRequest } from '@hpq/ai';
+import type { QuestionExplanation } from '@hpq/core';
 import type { AnswerEvent, SessionPayload, SessionResult, SubmitAnswersResult } from '@hpq/types';
 import type { DashboardData, ProgressData, StatsData } from '@hpq/core';
 import { localEnv } from './env';
@@ -59,6 +61,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query(`delete from auth.users where email like 'test-srv-%@example.com'`);
   await db.query(`delete from daily_challenges`);
+  await db.query(`delete from ai_evaluations where model = 'mock'`);
   await db.end();
 });
 
@@ -237,6 +240,73 @@ describe('API', () => {
     const open: ServerContext = { ...ctx, allowedEmails: parseAllowedEmails(` X@y.se, ${email.toUpperCase()} `) };
     expect((await handleApi(open, { method: 'GET', path: '/profile', authorization: auth })).status).toBe(200);
     expect(parseAllowedEmails('  ')).toBeUndefined();
+    const domain: ServerContext = { ...ctx, allowedEmails: parseAllowedEmails('@EXAMPLE.com') };
+    expect((await handleApi(domain, { method: 'GET', path: '/profile', authorization: auth })).status).toBe(200);
+    expect(isAllowedEmail(['@example.com'], 'x@evil-example.com')).toBe(false);
+    expect(isAllowedEmail(['a@b.se'], null)).toBe(false);
+  });
+
+  it('AI-förklaring: bara efter svar, följer facit och cachas', async () => {
+    const auth = `Bearer ${token}`;
+    const qid = session.questions[2]!.id;
+    const path = `/sessions/${session.id}/explain`;
+    // Avstängt utan AI-klient.
+    expect((await handleApi(ctx, { method: 'POST', path, authorization: auth, body: { questionId: qid } })).status).toBe(503);
+
+    const facit = (req: GenerateRequest<unknown>) => /Facit \(korrekt svar\): ([A-E])/.exec(req.prompt)![1]!;
+    let lie = false;
+    const mock = new MockProvider({
+      'explain-answer': (req) => ({
+        correctOptionLabel: lie ? (facit(req) === 'A' ? 'B' : 'A') : facit(req),
+        summary: 'Så här löser du uppgiften.',
+        steps: ['Steg 1'],
+        whyOthersAreWrong: [],
+        tip: null,
+      }),
+    });
+    const aiCtx: ServerContext = { ...ctx, ai: new AIClient(mock, { maxRetries: 0 }) };
+    const call = (questionId: string, sid = session.id) =>
+      handleApi(aiCtx, { method: 'POST', path: `/sessions/${sid}/explain`, authorization: auth, body: { questionId } });
+
+    // Facit från databasen styr; AI:ns etikett måste stämma.
+    lie = true;
+    expect((await call(qid)).status).toBe(502);
+    lie = false;
+    const first = await call(qid);
+    expect(first.status).toBe(200);
+    const body = first.body as QuestionExplanation;
+    const right = await keyFor(qid);
+    const label = session.questions[2]!.options.find((o) => o.id === right)!.label;
+    expect(body.explanation.correctOptionLabel).toBe(label);
+    expect(body.cached).toBe(false);
+    const again = await call(qid);
+    expect((again.body as QuestionExplanation).cached).toBe(true);
+    expect(mock.calls).toHaveLength(2);
+
+    // Fråga som inte ingår i passet, ogiltigt id.
+    expect((await call(randomUUID())).status).toBe(404);
+    expect((await call('nope')).status).toBe(400);
+
+    // Pågående pass: obesvarad fråga får ingen förklaring (den skulle avslöja facit).
+    const open = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 3, sections: ['ORD'] });
+    expect((await call(open.body.questions[0]!.id, open.body.id)).status).toBe(409);
+
+    // Frågor med bild kan AI:n inte se.
+    const q = open.body.questions[1]!;
+    await answerAll({ ...open.body, questions: [q] });
+    await db.query(`insert into question_media (question_id, kind, storage_path, alt) values ($1, 'image', 'x/y.png', 'figur')`, [q.id]);
+    try {
+      expect((await call(q.id, open.body.id)).status).toBe(422);
+    } finally {
+      await db.query(`delete from question_media where question_id = $1`, [q.id]);
+    }
+
+    // Månadsbudget: slut på budget ger 429 för nya förklaringar, cache lämnas ut.
+    const broke: ServerContext = { ...aiCtx, aiMonthlyBudgetUsd: 0 };
+    const cachedRes = await handleApi(broke, { method: 'POST', path, authorization: auth, body: { questionId: qid } });
+    expect(cachedRes.status).toBe(200);
+    const fresh = await handleApi(broke, { method: 'POST', path, authorization: auth, body: { questionId: session.questions[3]!.id } });
+    expect(fresh.status).toBe(429);
   });
 
   it('raderar kontot', async () => {

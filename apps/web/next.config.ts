@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
-  transpilePackages: ['@hpq/brand', '@hpq/core', '@hpq/database', '@hpq/gamification', '@hpq/question-engine', '@hpq/scoring', '@hpq/server', '@hpq/types', '@hpq/ui'],
+  transpilePackages: ['@hpq/ai', '@hpq/brand', '@hpq/core', '@hpq/database', '@hpq/gamification', '@hpq/question-engine', '@hpq/scoring', '@hpq/server', '@hpq/types', '@hpq/ui'],
   // Mobilappen anropar API:t från en annan origin.
   async headers() {
     return [
