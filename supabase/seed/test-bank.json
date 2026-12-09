@@ -1,0 +1,2130 @@
+{
+  "format": "hpq-exam-import@1",
+  "source": {
+    "kind": "test",
+    "title": "HP Quest testdata (egenproducerade frågor)",
+    "url": null,
+    "licenseNote": "Egenproducerat testmaterial. INTE frågor från högskoleprovet."
+  },
+  "exam": {
+    "code": "TEST-OVNING",
+    "label": "Övningsprov (TESTDATA)",
+    "year": 2026,
+    "term": "host",
+    "examDate": null,
+    "provenance": "TEST",
+    "rightsStatus": "own",
+    "formatId": "HP2011",
+    "notes": "Testdata för utveckling. Inga normeringstabeller – visar endast råpoäng."
+  },
+  "passes": [
+    {
+      "pass": 1,
+      "part": "verbal",
+      "sections": [
+        "ORD",
+        "LAS",
+        "MEK",
+        "ELF"
+      ],
+      "isNormed": true,
+      "minutes": 55
+    },
+    {
+      "pass": 2,
+      "part": "quant",
+      "sections": [
+        "XYZ",
+        "KVA",
+        "NOG",
+        "DTK"
+      ],
+      "isNormed": true,
+      "minutes": 55
+    }
+  ],
+  "passages": [
+    {
+      "key": "las-trad",
+      "section": "LAS",
+      "title": "Träden i staden",
+      "body": "Under de senaste decennierna har stadsplanerare fått upp ögonen för gatuträdens betydelse. Ett vuxet träd kan sänka temperaturen i sin närmaste omgivning med flera grader en varm sommardag, dels genom skuggan, dels genom att vatten avdunstar från bladen. I en tid då värmeböljorna blir allt vanligare har detta blivit ett argument i sig.\n\nMen träden gör mer än så. De fångar upp partiklar ur luften, fördröjer dagvatten vid kraftiga regn och erbjuder livsmiljöer för insekter och fåglar. Flera studier tyder dessutom på att människor som bor nära grönska upplever mindre stress, även om forskarna är försiktiga med att dra slutsatser om orsakssamband.\n\nTrots dessa fördelar minskar antalet stora träd i många städer. När nya bostadsområden byggs tätare blir utrymmet under marken trångt: ledningar, kablar och garage konkurrerar med rötterna. Unga träd planteras visserligen, men det tar årtionden innan de gör samma nytta som de gamla. En stadsträdgårdsmästare uttrycker det så här: ”Att fälla ett hundraårigt träd och ersätta det med tre plantor är som att byta en sparbanksbok mot tre lotter.”"
+    },
+    {
+      "key": "las-somn",
+      "section": "LAS",
+      "title": "Sömnens arbete",
+      "body": "Länge betraktades sömnen som ett passivt tillstånd, en paus då hjärnan helt enkelt vilade. I dag vet vi att bilden är betydligt mer komplex. Under natten växlar hjärnan mellan olika sömnstadier, och flera av dem tycks spela en aktiv roll för minnet.\n\nI experiment får försökspersoner ofta lära sig ordpar eller rörelsemönster på kvällen och testas sedan morgonen därpå. De som har sovit presterar i regel bättre än de som hållits vakna lika länge, och skillnaden kvarstår även när man tar hänsyn till trötthet. En tolkning är att hjärnan under djupsömnen ”spelar upp” dagens intryck och flyttar dem från ett tillfälligt till ett mer beständigt lager.\n\nDet betyder inte att man kan lära sig nytt medan man sover. Försök att spela upp glosor för sovande personer har i stort sett misslyckats. Sömnen verkar alltså inte tillföra ny kunskap, men den hjälper till att befästa sådant man redan har tagit in. För den som pluggar inför ett prov är slutsatsen föga glamorös: det lönar sig sällan att offra nattsömnen för några extra timmars läsning."
+    },
+    {
+      "key": "elf-pencil",
+      "section": "ELF",
+      "title": "The Pencil",
+      "body": "Few objects are as ordinary, or as quietly ingenious, as the pencil. Its core is not lead at all but a mixture of graphite and clay, a recipe developed in France in the 1790s when war cut off supplies of pure English graphite. By varying the proportion of clay, manufacturers could make the core harder or softer, which is why pencils are still graded by letters and numbers today.\n\nThe hexagonal shape that most people take for granted is also no accident. A round pencil rolls off a sloping desk; a six-sided one stays put, and it can be cut from a slab of wood with very little waste. The eraser, however, was a later and controversial addition. Some teachers worried that it would make pupils careless, since mistakes could now be removed without a trace.\n\nIn an age of screens, the pencil has survived because it asks so little of its user. It needs no battery, works upside down and in zero gravity, and its marks can last for centuries."
+    },
+    {
+      "key": "elf-bees",
+      "section": "ELF",
+      "title": "Bees on the Roof",
+      "body": "Urban beekeeping has boomed over the past fifteen years. Hives now sit on hotel roofs, office terraces and even the occasional railway station, and city honey is sold as a local delicacy. Supporters argue that the trend raises awareness of pollinators and gives city dwellers a rare connection to nature.\n\nEcologists are less enthusiastic. Honeybees are, after all, a managed livestock species, and a single hive may contain tens of thousands of workers. Where hives are densely packed, they can outcompete wild bees and other pollinators for a limited supply of flowers. In some European cities, researchers have found that the number of hives has grown much faster than the number of flowering plants.\n\nThe solution, many argue, is not to ban rooftop hives but to shift attention from bees to flowers. Planting native species, leaving patches of lawn uncut and avoiding pesticides benefit all pollinators, not just the ones that produce honey."
+    },
+    {
+      "key": "dtk-bocker",
+      "section": "DTK",
+      "title": "Bokförsäljning per genre",
+      "body": "Tabellen visar antal sålda böcker (tusental exemplar) i ett land 2022–2025. Fiktiva testdata.",
+      "media": [
+        {
+          "id": "dtk-bocker-t",
+          "kind": "table",
+          "alt": "Tabell över bokförsäljning per genre och år",
+          "table": {
+            "caption": "Sålda böcker, tusental exemplar",
+            "columns": [
+              "Genre",
+              "2022",
+              "2023",
+              "2024",
+              "2025"
+            ],
+            "rows": [
+              [
+                "Skönlitteratur",
+                420,
+                445,
+                430,
+                460
+              ],
+              [
+                "Facklitteratur",
+                310,
+                300,
+                290,
+                305
+              ],
+              [
+                "Barnböcker",
+                260,
+                280,
+                300,
+                315
+              ],
+              [
+                "Ljudböcker",
+                180,
+                230,
+                290,
+                350
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "dtk-pendling",
+      "section": "DTK",
+      "title": "Färdsätt till arbetet",
+      "body": "Tabellen visar hur förvärvsarbetande i en kommun tog sig till arbetet 2025, i procent per åldersgrupp. Fiktiva testdata.",
+      "media": [
+        {
+          "id": "dtk-pendling-t",
+          "kind": "table",
+          "alt": "Tabell över färdsätt per åldersgrupp",
+          "table": {
+            "caption": "Andel (%) per färdsätt och åldersgrupp",
+            "columns": [
+              "Färdsätt",
+              "18–29 år",
+              "30–49 år",
+              "50–65 år"
+            ],
+            "rows": [
+              [
+                "Bil",
+                30,
+                45,
+                52
+              ],
+              [
+                "Kollektivtrafik",
+                38,
+                28,
+                24
+              ],
+              [
+                "Cykel",
+                20,
+                17,
+                12
+              ],
+              [
+                "Gång",
+                12,
+                10,
+                12
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "section": "ORD",
+      "stem": "frenetisk",
+      "options": [
+        {
+          "label": "A",
+          "text": "långsam"
+        },
+        {
+          "label": "B",
+          "text": "ivrig, våldsam"
+        },
+        {
+          "label": "C",
+          "text": "försiktig"
+        },
+        {
+          "label": "D",
+          "text": "dyster"
+        },
+        {
+          "label": "E",
+          "text": "likgiltig"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 1,
+      "key": "ord-1",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "eftergiven",
+      "options": [
+        {
+          "label": "A",
+          "text": "släpphänt"
+        },
+        {
+          "label": "B",
+          "text": "sträng"
+        },
+        {
+          "label": "C",
+          "text": "efterbliven"
+        },
+        {
+          "label": "D",
+          "text": "avundsjuk"
+        },
+        {
+          "label": "E",
+          "text": "ängslig"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 2,
+      "key": "ord-2",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "anomali",
+      "options": [
+        {
+          "label": "A",
+          "text": "namnlöshet"
+        },
+        {
+          "label": "B",
+          "text": "likhet"
+        },
+        {
+          "label": "C",
+          "text": "avvikelse"
+        },
+        {
+          "label": "D",
+          "text": "regel"
+        },
+        {
+          "label": "E",
+          "text": "missförstånd"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 3,
+      "key": "ord-3",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "pragmatisk",
+      "options": [
+        {
+          "label": "A",
+          "text": "principfast"
+        },
+        {
+          "label": "B",
+          "text": "högtidlig"
+        },
+        {
+          "label": "C",
+          "text": "ordrik"
+        },
+        {
+          "label": "D",
+          "text": "verklighetsinriktad"
+        },
+        {
+          "label": "E",
+          "text": "lättsinnig"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 4,
+      "key": "ord-4",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "obsolet",
+      "options": [
+        {
+          "label": "A",
+          "text": "tvingande"
+        },
+        {
+          "label": "B",
+          "text": "oklar"
+        },
+        {
+          "label": "C",
+          "text": "överdriven"
+        },
+        {
+          "label": "D",
+          "text": "avgörande"
+        },
+        {
+          "label": "E",
+          "text": "föråldrad"
+        }
+      ],
+      "correct": "E",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 5,
+      "key": "ord-5",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "skrupulös",
+      "options": [
+        {
+          "label": "A",
+          "text": "samvetsgrann"
+        },
+        {
+          "label": "B",
+          "text": "fräck"
+        },
+        {
+          "label": "C",
+          "text": "hänsynslös"
+        },
+        {
+          "label": "D",
+          "text": "lättrörd"
+        },
+        {
+          "label": "E",
+          "text": "skrytsam"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "hard",
+      "pass": 1,
+      "number": 6,
+      "key": "ord-6",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "lakonisk",
+      "options": [
+        {
+          "label": "A",
+          "text": "sorgsen"
+        },
+        {
+          "label": "B",
+          "text": "kortfattad"
+        },
+        {
+          "label": "C",
+          "text": "ordrik"
+        },
+        {
+          "label": "D",
+          "text": "slapp"
+        },
+        {
+          "label": "E",
+          "text": "ironisk"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "hard",
+      "pass": 1,
+      "number": 7,
+      "key": "ord-7",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "försumma",
+      "options": [
+        {
+          "label": "A",
+          "text": "förvärra"
+        },
+        {
+          "label": "B",
+          "text": "förhindra"
+        },
+        {
+          "label": "C",
+          "text": "förbise, strunta i"
+        },
+        {
+          "label": "D",
+          "text": "förutse"
+        },
+        {
+          "label": "E",
+          "text": "försona"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 8,
+      "key": "ord-8",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "konsensus",
+      "options": [
+        {
+          "label": "A",
+          "text": "folkräkning"
+        },
+        {
+          "label": "B",
+          "text": "medvetande"
+        },
+        {
+          "label": "C",
+          "text": "slutsats"
+        },
+        {
+          "label": "D",
+          "text": "samförstånd"
+        },
+        {
+          "label": "E",
+          "text": "samvete"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 9,
+      "key": "ord-9",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "kverulant",
+      "options": [
+        {
+          "label": "A",
+          "text": "spelman"
+        },
+        {
+          "label": "B",
+          "text": "lögnare"
+        },
+        {
+          "label": "C",
+          "text": "inställsam person"
+        },
+        {
+          "label": "D",
+          "text": "fredsstiftare"
+        },
+        {
+          "label": "E",
+          "text": "gnällspik"
+        }
+      ],
+      "correct": "E",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 10,
+      "key": "ord-10",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "ambivalent",
+      "options": [
+        {
+          "label": "A",
+          "text": "tvåspråkig"
+        },
+        {
+          "label": "B",
+          "text": "kluven"
+        },
+        {
+          "label": "C",
+          "text": "ärelysten"
+        },
+        {
+          "label": "D",
+          "text": "rörlig"
+        },
+        {
+          "label": "E",
+          "text": "likgiltig"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 11,
+      "key": "ord-11",
+      "keySource": "author"
+    },
+    {
+      "section": "ORD",
+      "stem": "prekär",
+      "options": [
+        {
+          "label": "A",
+          "text": "noggrann"
+        },
+        {
+          "label": "B",
+          "text": "brådskande"
+        },
+        {
+          "label": "C",
+          "text": "besvärlig, osäker"
+        },
+        {
+          "label": "D",
+          "text": "tidig"
+        },
+        {
+          "label": "E",
+          "text": "förebyggande"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "hard",
+      "pass": 1,
+      "number": 12,
+      "key": "ord-12",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Vilken funktion fyller citatet i textens sista stycke?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Det visar att unga träd är en säkrare investering än gamla."
+        },
+        {
+          "label": "B",
+          "text": "Det illustrerar att nyttan av nyplanterade träd är osäker och ligger långt fram i tiden."
+        },
+        {
+          "label": "C",
+          "text": "Det kritiserar att städer planterar för få träd."
+        },
+        {
+          "label": "D",
+          "text": "Det förklarar varför ledningar och garage tar plats från rötterna."
+        }
+      ],
+      "correct": "B",
+      "passageKey": "las-trad",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 13,
+      "key": "las-1",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Vad säger texten om sambandet mellan grönska och stress?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Att studier pekar på ett samband men att orsaken är osäker."
+        },
+        {
+          "label": "B",
+          "text": "Att grönska bevisligen minskar stress."
+        },
+        {
+          "label": "C",
+          "text": "Att sambandet saknar stöd i forskningen."
+        },
+        {
+          "label": "D",
+          "text": "Att stress gör att människor söker sig till grönområden."
+        }
+      ],
+      "correct": "A",
+      "passageKey": "las-trad",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 14,
+      "key": "las-2",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Varför minskar enligt texten antalet stora träd?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Värmeböljor gör att gamla träd dör."
+        },
+        {
+          "label": "B",
+          "text": "Insekter skadar träden i tätbebyggda områden."
+        },
+        {
+          "label": "C",
+          "text": "Stadsplanerare prioriterar unga träd framför gamla."
+        },
+        {
+          "label": "D",
+          "text": "Förtätad bebyggelse ger mindre plats för rötter under marken."
+        }
+      ],
+      "correct": "D",
+      "passageKey": "las-trad",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 15,
+      "key": "las-3",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Vilken slutsats drar texten om att lära sig nya saker medan man sover?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Försök att göra det har i stort sett misslyckats."
+        },
+        {
+          "label": "B",
+          "text": "Det fungerar för ordpar men inte för rörelsemönster."
+        },
+        {
+          "label": "C",
+          "text": "Det fungerar bäst under djupsömnen."
+        },
+        {
+          "label": "D",
+          "text": "Det är oklart eftersom inga försök har gjorts."
+        }
+      ],
+      "correct": "A",
+      "passageKey": "las-somn",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 16,
+      "key": "las-4",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Varför nämns att skillnaden kvarstår ”även när man tar hänsyn till trötthet”?",
+      "options": [
+        {
+          "label": "A",
+          "text": "För att visa att de vakna personerna inte var trötta."
+        },
+        {
+          "label": "B",
+          "text": "För att visa att trötthet förbättrar minnet."
+        },
+        {
+          "label": "C",
+          "text": "För att utesluta att resultatet enbart beror på att de vakna var trötta vid testet."
+        },
+        {
+          "label": "D",
+          "text": "För att förklara varför djupsömnen är viktigast."
+        }
+      ],
+      "correct": "C",
+      "passageKey": "las-somn",
+      "difficulty": "hard",
+      "pass": 1,
+      "number": 17,
+      "key": "las-5",
+      "keySource": "author"
+    },
+    {
+      "section": "LAS",
+      "stem": "Vilket råd ger texten indirekt till den som pluggar inför ett prov?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Att läsa glosor strax innan man somnar."
+        },
+        {
+          "label": "B",
+          "text": "Att dela upp sömnen i flera korta pass."
+        },
+        {
+          "label": "C",
+          "text": "Att testa sig själv tidigt på morgonen."
+        },
+        {
+          "label": "D",
+          "text": "Att sova ordentligt i stället för att plugga hela natten."
+        }
+      ],
+      "correct": "D",
+      "passageKey": "las-somn",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 18,
+      "key": "las-6",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Trots att utredningen var _____ kunde inga säkra slutsatser dras, eftersom underlaget i grunden var _____.",
+      "options": [
+        {
+          "label": "A",
+          "text": "omfattande – bristfälligt"
+        },
+        {
+          "label": "B",
+          "text": "knapphändig – gediget"
+        },
+        {
+          "label": "C",
+          "text": "ytlig – fullständigt"
+        },
+        {
+          "label": "D",
+          "text": "grundlig – heltäckande"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 19,
+      "key": "mek-1",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Hans förslag möttes inledningsvis av _____, men efter hand växte stödet och till slut antogs det _____.",
+      "options": [
+        {
+          "label": "A",
+          "text": "entusiasm – enhälligt"
+        },
+        {
+          "label": "B",
+          "text": "skepsis – med bred majoritet"
+        },
+        {
+          "label": "C",
+          "text": "likgiltighet – motvilligt"
+        },
+        {
+          "label": "D",
+          "text": "jubel – knappt"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 20,
+      "key": "mek-2",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Forskarna betonade att sambandet var _____ och att man därför inte kunde tala om ett _____ förhållande.",
+      "options": [
+        {
+          "label": "A",
+          "text": "starkt – tydligt"
+        },
+        {
+          "label": "B",
+          "text": "entydigt – osäkert"
+        },
+        {
+          "label": "C",
+          "text": "svagt – kausalt"
+        },
+        {
+          "label": "D",
+          "text": "bevisat – slumpmässigt"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 21,
+      "key": "mek-3",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Den nya lagen syftar till att _____ byråkratin, men kritiker menar att den i praktiken kommer att _____ den.",
+      "options": [
+        {
+          "label": "A",
+          "text": "utvidga – minska"
+        },
+        {
+          "label": "B",
+          "text": "avskaffa – förenkla"
+        },
+        {
+          "label": "C",
+          "text": "bevara – avveckla"
+        },
+        {
+          "label": "D",
+          "text": "förenkla – öka"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 22,
+      "key": "mek-4",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Romanen har en _____ intrig, men språket är så _____ att läsaren ändå inte tröttnar.",
+      "options": [
+        {
+          "label": "A",
+          "text": "förutsägbar – levande"
+        },
+        {
+          "label": "B",
+          "text": "spännande – torrt"
+        },
+        {
+          "label": "C",
+          "text": "invecklad – stelt"
+        },
+        {
+          "label": "D",
+          "text": "originell – omständligt"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 23,
+      "key": "mek-5",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Eftersom priserna hade _____ under flera år valde många hushåll att _____ sin konsumtion.",
+      "options": [
+        {
+          "label": "A",
+          "text": "sjunkit – minska"
+        },
+        {
+          "label": "B",
+          "text": "stigit – öka"
+        },
+        {
+          "label": "C",
+          "text": "stigit – begränsa"
+        },
+        {
+          "label": "D",
+          "text": "stabiliserats – dra ned"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 24,
+      "key": "mek-6",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Hennes argument var _____: varje påstående stöddes av _____ källor.",
+      "options": [
+        {
+          "label": "A",
+          "text": "svepande – många"
+        },
+        {
+          "label": "B",
+          "text": "välgrundat – tillförlitliga"
+        },
+        {
+          "label": "C",
+          "text": "sakligt – tvivelaktiga"
+        },
+        {
+          "label": "D",
+          "text": "luddigt – trovärdiga"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 25,
+      "key": "mek-7",
+      "keySource": "author"
+    },
+    {
+      "section": "MEK",
+      "stem": "Det är _____ att döma ut metoden redan nu; den har ännu inte _____ under realistiska förhållanden.",
+      "options": [
+        {
+          "label": "A",
+          "text": "klokt – använts"
+        },
+        {
+          "label": "B",
+          "text": "nödvändigt – kritiserats"
+        },
+        {
+          "label": "C",
+          "text": "naturligt – misslyckats"
+        },
+        {
+          "label": "D",
+          "text": "förhastat – prövats"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 26,
+      "key": "mek-8",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "Why was the graphite-and-clay core developed, according to the text?",
+      "options": [
+        {
+          "label": "A",
+          "text": "To make pencils cheaper than pens."
+        },
+        {
+          "label": "B",
+          "text": "Because access to pure graphite was blocked."
+        },
+        {
+          "label": "C",
+          "text": "Because pure graphite was considered unhealthy."
+        },
+        {
+          "label": "D",
+          "text": "To allow pencils to be used in space."
+        }
+      ],
+      "correct": "B",
+      "passageKey": "elf-pencil",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 27,
+      "key": "elf-1",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "What does the text say about the hexagonal shape?",
+      "options": [
+        {
+          "label": "A",
+          "text": "It was chosen mainly for decorative reasons."
+        },
+        {
+          "label": "B",
+          "text": "It makes pencils easier to sharpen."
+        },
+        {
+          "label": "C",
+          "text": "It is practical both in use and in production."
+        },
+        {
+          "label": "D",
+          "text": "It was introduced together with the eraser."
+        }
+      ],
+      "correct": "C",
+      "passageKey": "elf-pencil",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 28,
+      "key": "elf-2",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "What concern about the eraser is mentioned?",
+      "options": [
+        {
+          "label": "A",
+          "text": "That it would encourage carelessness."
+        },
+        {
+          "label": "B",
+          "text": "That it damaged the paper."
+        },
+        {
+          "label": "C",
+          "text": "That it was too expensive for schools."
+        },
+        {
+          "label": "D",
+          "text": "That it made pencils harder to hold."
+        }
+      ],
+      "correct": "A",
+      "passageKey": "elf-pencil",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 29,
+      "key": "elf-3",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "What is the main point of the second paragraph?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Honeybees produce less honey in cities."
+        },
+        {
+          "label": "B",
+          "text": "City flowers are of poor quality."
+        },
+        {
+          "label": "C",
+          "text": "Wild bees are more efficient pollinators."
+        },
+        {
+          "label": "D",
+          "text": "Too many hives may harm wild pollinators."
+        }
+      ],
+      "correct": "D",
+      "passageKey": "elf-bees",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 30,
+      "key": "elf-4",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "What does the text suggest as a better approach?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Banning beekeeping on rooftops."
+        },
+        {
+          "label": "B",
+          "text": "Moving hives to the countryside."
+        },
+        {
+          "label": "C",
+          "text": "Increasing the food supply for all pollinators."
+        },
+        {
+          "label": "D",
+          "text": "Selling city honey at higher prices."
+        }
+      ],
+      "correct": "C",
+      "passageKey": "elf-bees",
+      "difficulty": "medium",
+      "pass": 1,
+      "number": 31,
+      "key": "elf-5",
+      "keySource": "author"
+    },
+    {
+      "section": "ELF",
+      "stem": "How are honeybees described in the second paragraph?",
+      "options": [
+        {
+          "label": "A",
+          "text": "As a threatened species."
+        },
+        {
+          "label": "B",
+          "text": "As managed livestock."
+        },
+        {
+          "label": "C",
+          "text": "As wild animals adapted to cities."
+        },
+        {
+          "label": "D",
+          "text": "As the only important pollinators."
+        }
+      ],
+      "correct": "B",
+      "passageKey": "elf-bees",
+      "difficulty": "easy",
+      "pass": 1,
+      "number": 32,
+      "key": "elf-6",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "3x − 7 = 11\n\nVad är x?",
+      "options": [
+        {
+          "label": "A",
+          "text": "4"
+        },
+        {
+          "label": "B",
+          "text": "5"
+        },
+        {
+          "label": "C",
+          "text": "6"
+        },
+        {
+          "label": "D",
+          "text": "7"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 1,
+      "key": "xyz-1",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "Vad är 15 % av 240?",
+      "options": [
+        {
+          "label": "A",
+          "text": "36"
+        },
+        {
+          "label": "B",
+          "text": "32"
+        },
+        {
+          "label": "C",
+          "text": "24"
+        },
+        {
+          "label": "D",
+          "text": "40"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 2,
+      "key": "xyz-2",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "x² = 49 och x < 0\n\nVad är x − 3?",
+      "options": [
+        {
+          "label": "A",
+          "text": "−4"
+        },
+        {
+          "label": "B",
+          "text": "−10"
+        },
+        {
+          "label": "C",
+          "text": "4"
+        },
+        {
+          "label": "D",
+          "text": "10"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 3,
+      "key": "xyz-3",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "En vara kostar 400 kr. Priset höjs först med 10 % och sänks sedan med 10 %.\n\nVad blir det nya priset?",
+      "options": [
+        {
+          "label": "A",
+          "text": "392 kr"
+        },
+        {
+          "label": "B",
+          "text": "400 kr"
+        },
+        {
+          "label": "C",
+          "text": "404 kr"
+        },
+        {
+          "label": "D",
+          "text": "396 kr"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 4,
+      "key": "xyz-4",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "(2⁵ · 2³) / 2⁶ = ?",
+      "options": [
+        {
+          "label": "A",
+          "text": "2"
+        },
+        {
+          "label": "B",
+          "text": "8"
+        },
+        {
+          "label": "C",
+          "text": "4"
+        },
+        {
+          "label": "D",
+          "text": "16"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 5,
+      "key": "xyz-5",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "Medelvärdet av fyra tal är 12. Tre av talen är 8, 10 och 15.\n\nVilket är det fjärde talet?",
+      "options": [
+        {
+          "label": "A",
+          "text": "15"
+        },
+        {
+          "label": "B",
+          "text": "13"
+        },
+        {
+          "label": "C",
+          "text": "12"
+        },
+        {
+          "label": "D",
+          "text": "17"
+        }
+      ],
+      "correct": "A",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 6,
+      "key": "xyz-6",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "En rektangel har omkretsen 30 cm och längden 9 cm.\n\nVad är rektangelns area?",
+      "options": [
+        {
+          "label": "A",
+          "text": "36 cm²"
+        },
+        {
+          "label": "B",
+          "text": "54 cm²"
+        },
+        {
+          "label": "C",
+          "text": "45 cm²"
+        },
+        {
+          "label": "D",
+          "text": "81 cm²"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 7,
+      "key": "xyz-7",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "1/3 + 1/4 = ?",
+      "options": [
+        {
+          "label": "A",
+          "text": "2/7"
+        },
+        {
+          "label": "B",
+          "text": "1/12"
+        },
+        {
+          "label": "C",
+          "text": "5/12"
+        },
+        {
+          "label": "D",
+          "text": "7/12"
+        }
+      ],
+      "correct": "D",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 8,
+      "key": "xyz-8",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "f(x) = 2x² − 3\n\nVad är f(−2)?",
+      "options": [
+        {
+          "label": "A",
+          "text": "−11"
+        },
+        {
+          "label": "B",
+          "text": "−5"
+        },
+        {
+          "label": "C",
+          "text": "5"
+        },
+        {
+          "label": "D",
+          "text": "13"
+        }
+      ],
+      "correct": "C",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 9,
+      "key": "xyz-9",
+      "keySource": "author"
+    },
+    {
+      "section": "XYZ",
+      "stem": "En rät linje går genom punkterna (0, 2) och (4, 10).\n\nVad är linjens lutning?",
+      "options": [
+        {
+          "label": "A",
+          "text": "1/2"
+        },
+        {
+          "label": "B",
+          "text": "2"
+        },
+        {
+          "label": "C",
+          "text": "3"
+        },
+        {
+          "label": "D",
+          "text": "8"
+        }
+      ],
+      "correct": "B",
+      "difficulty": "hard",
+      "pass": 2,
+      "number": 10,
+      "key": "xyz-10",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "Jämför kvantitet I och kvantitet II.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "A",
+      "statements": [
+        "Kvantitet I: 3/4",
+        "Kvantitet II: 0,7"
+      ],
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 11,
+      "key": "kva-1",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "x > 0",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "D",
+      "statements": [
+        "Kvantitet I: x",
+        "Kvantitet II: x²"
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 12,
+      "key": "kva-2",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "Jämför kvantitet I och kvantitet II.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "A",
+      "statements": [
+        "Kvantitet I: 2¹⁰",
+        "Kvantitet II: 10³"
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 13,
+      "key": "kva-3",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "a och b är heltal. a + b = 10 och a − b = 2.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "Kvantitet I: a",
+        "Kvantitet II: 6"
+      ],
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 14,
+      "key": "kva-4",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "Jämför kvantitet I och kvantitet II.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "A",
+      "statements": [
+        "Kvantitet I: √50",
+        "Kvantitet II: 7"
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 15,
+      "key": "kva-5",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "En cirkel har radien 3.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "A",
+      "statements": [
+        "Kvantitet I: Cirkelns omkrets",
+        "Kvantitet II: 18"
+      ],
+      "difficulty": "hard",
+      "pass": 2,
+      "number": 16,
+      "key": "kva-6",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "x är ett negativt tal.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "B",
+      "statements": [
+        "Kvantitet I: x³",
+        "Kvantitet II: x²"
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 17,
+      "key": "kva-7",
+      "keySource": "author"
+    },
+    {
+      "section": "KVA",
+      "stem": "Jämför kvantitet I och kvantitet II.",
+      "options": [
+        {
+          "label": "A",
+          "text": "I är större än II"
+        },
+        {
+          "label": "B",
+          "text": "II är större än I"
+        },
+        {
+          "label": "C",
+          "text": "I är lika med II"
+        },
+        {
+          "label": "D",
+          "text": "informationen är otillräcklig"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "Kvantitet I: 25 % av 80",
+        "Kvantitet II: 80 % av 25"
+      ],
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 18,
+      "key": "kva-8",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Hur gammal är Anna?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) Anna är 4 år äldre än Bertil.",
+        "(2) Bertil är hälften så gammal som Anna."
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 19,
+      "key": "nog-1",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Är heltalet n jämnt?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "D",
+      "statements": [
+        "(1) 3n är jämnt.",
+        "(2) n + 1 är udda."
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 20,
+      "key": "nog-2",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Vad är värdet av x?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) 2x + y = 10",
+        "(2) y = 4"
+      ],
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 21,
+      "key": "nog-3",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Hur många elever finns i klassen?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) 12 av eleverna är flickor.",
+        "(2) 40 % av eleverna är pojkar."
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 22,
+      "key": "nog-4",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Vilket av talen a och b är störst?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "A",
+      "statements": [
+        "(1) a − b > 0",
+        "(2) a + b > 0"
+      ],
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 23,
+      "key": "nog-5",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Hur stor är rektangelns area?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) Rektangelns omkrets är 20 cm.",
+        "(2) Rektangelns diagonal är √50 cm."
+      ],
+      "difficulty": "hard",
+      "pass": 2,
+      "number": 24,
+      "key": "nog-6",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Hur många kronor kostar en penna?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) Tre pennor och två suddgummin kostar tillsammans 41 kr.",
+        "(2) Ett suddgummi kostar 4 kr mer än en penna."
+      ],
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 25,
+      "key": "nog-7",
+      "keySource": "author"
+    },
+    {
+      "section": "NOG",
+      "stem": "Är x större än 5?\n\nTillräcklig information för lösningen erhålls",
+      "options": [
+        {
+          "label": "A",
+          "text": "i (1) men ej i (2)"
+        },
+        {
+          "label": "B",
+          "text": "i (2) men ej i (1)"
+        },
+        {
+          "label": "C",
+          "text": "i (1) tillsammans med (2)"
+        },
+        {
+          "label": "D",
+          "text": "i (1) och (2) var för sig"
+        },
+        {
+          "label": "E",
+          "text": "ej genom de båda påståendena"
+        }
+      ],
+      "correct": "C",
+      "statements": [
+        "(1) x² > 25",
+        "(2) x > 0"
+      ],
+      "difficulty": "hard",
+      "pass": 2,
+      "number": 26,
+      "key": "nog-8",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "Under vilket år var den totala försäljningen störst?",
+      "options": [
+        {
+          "label": "A",
+          "text": "2022"
+        },
+        {
+          "label": "B",
+          "text": "2023"
+        },
+        {
+          "label": "C",
+          "text": "2024"
+        },
+        {
+          "label": "D",
+          "text": "2025"
+        }
+      ],
+      "correct": "D",
+      "passageKey": "dtk-bocker",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 27,
+      "key": "dtk-1",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "Med ungefär hur många procent ökade försäljningen av ljudböcker mellan 2022 och 2025?",
+      "options": [
+        {
+          "label": "A",
+          "text": "50 %"
+        },
+        {
+          "label": "B",
+          "text": "70 %"
+        },
+        {
+          "label": "C",
+          "text": "95 %"
+        },
+        {
+          "label": "D",
+          "text": "170 %"
+        }
+      ],
+      "correct": "C",
+      "passageKey": "dtk-bocker",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 28,
+      "key": "dtk-2",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "Vilken genre förändrades minst, räknat i antal exemplar, mellan 2023 och 2024?",
+      "options": [
+        {
+          "label": "A",
+          "text": "Skönlitteratur"
+        },
+        {
+          "label": "B",
+          "text": "Facklitteratur"
+        },
+        {
+          "label": "C",
+          "text": "Barnböcker"
+        },
+        {
+          "label": "D",
+          "text": "Ljudböcker"
+        }
+      ],
+      "correct": "B",
+      "passageKey": "dtk-bocker",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 29,
+      "key": "dtk-3",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "Hur stor andel av 30–49-åringarna cyklade eller gick till arbetet?",
+      "options": [
+        {
+          "label": "A",
+          "text": "17 %"
+        },
+        {
+          "label": "B",
+          "text": "27 %"
+        },
+        {
+          "label": "C",
+          "text": "29 %"
+        },
+        {
+          "label": "D",
+          "text": "32 %"
+        }
+      ],
+      "correct": "B",
+      "passageKey": "dtk-pendling",
+      "difficulty": "easy",
+      "pass": 2,
+      "number": 30,
+      "key": "dtk-4",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "Antag att det finns 6 000 förvärvsarbetande i åldersgruppen 18–29 år. Hur många av dem åkte kollektivt?",
+      "options": [
+        {
+          "label": "A",
+          "text": "1 800"
+        },
+        {
+          "label": "B",
+          "text": "2 400"
+        },
+        {
+          "label": "C",
+          "text": "2 280"
+        },
+        {
+          "label": "D",
+          "text": "3 800"
+        }
+      ],
+      "correct": "C",
+      "passageKey": "dtk-pendling",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 31,
+      "key": "dtk-5",
+      "keySource": "author"
+    },
+    {
+      "section": "DTK",
+      "stem": "I vilken åldersgrupp var skillnaden mellan andelen som åkte bil och andelen som åkte kollektivt störst?",
+      "options": [
+        {
+          "label": "A",
+          "text": "50–65 år"
+        },
+        {
+          "label": "B",
+          "text": "30–49 år"
+        },
+        {
+          "label": "C",
+          "text": "18–29 år"
+        },
+        {
+          "label": "D",
+          "text": "Skillnaden var lika stor i alla grupper"
+        }
+      ],
+      "correct": "A",
+      "passageKey": "dtk-pendling",
+      "difficulty": "medium",
+      "pass": 2,
+      "number": 32,
+      "key": "dtk-6",
+      "keySource": "author"
+    }
+  ],
+  "norms": null
+}
