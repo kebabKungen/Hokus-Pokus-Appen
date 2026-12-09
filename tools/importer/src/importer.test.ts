@@ -89,3 +89,15 @@ D slapp`;
     ]);
   });
 });
+
+describe('radbrytningar i verbala texter', () => {
+  it('tar bort avstavning men behåller bindestreck som hör till ordet', async () => {
+    const { joinLines } = await import('./verbal');
+    expect(joinLines(['en lång mel-', 'lan rad'])).toBe('en lång mellan rad');
+    expect(joinLines(['ett icke-', 'invasivt ingrepp'])).toBe('ett icke-invasivt ingrepp');
+    expect(joinLines(['Mats Johannis-', 'son'])).toBe('Mats Johannisson');
+    expect(joinLines(['till Sve-', 'rige.'])).toBe('till Sverige.');
+    expect(joinLines(['fisk-', 'och kött'])).toBe('fisk- och kött');
+    expect(joinLines(['EU-', 'vännerna'])).toBe('EU-vännerna');
+  });
+});

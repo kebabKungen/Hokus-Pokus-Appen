@@ -39,7 +39,7 @@ Från och med UHR:s nya format (2026) kan ett provtillfälle byggas automatiskt:
    }
    ```
 3. Kör `uhr-exam`. Kvantitativa uppgifter blir bilder med standardalternativ (KVA/NOG) eller utlästa alternativ (DTK där det är säkert). Verbala uppgifter blir text. Facit läses från facit-PDF:en.
-4. Granska listan som skrivs ut (avstavningar, avvikelser) och kontaktarken i `pp<N>/`.
+4. Granska listan som skrivs ut (avstavningar, avvikelser) och kontaktarken i `pp<N>/`. Om ett avstavat ord blir fel ihopskrivet går det att rätta med `"replacements": [{ "from": "Fictionbokhandeln", "to": "Fiction-bokhandeln" }]` i konfigurationen. Ersättningen görs i passager, rubriker, stammar och alternativ, och bygget avbryts om `from` inte hittas.
 5. Kör `import exam.json --media content/hp-2026-04-18`.
 
 Begränsningar: UHR publicerar verbala pass utan ELF. Då förkortas passets tid i motsvarande grad, och den verbala delen normeras inte eftersom den är ofullständig.

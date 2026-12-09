@@ -132,8 +132,11 @@ export function joinLines(texts: string[], joins: string[] = []): string {
       const before = out.slice(0, -1);
       const nextWord = t.split(' ')[0] ?? '';
       const prevChar = before.slice(-1);
+      const stem = before.split(' ').at(-1) ?? '';
+      // Bindestrecket hör till ordet i "icke-invasiv". Andra fall rättas med `replacements` i provets konfiguration.
+      const keep = /^icke$/i.test(stem.replace(/^[^\p{L}]+/u, ''));
       if (/^(och|eller|samt|som|till|men)$/.test(nextWord)) out = `${out} ${t}`;
-      else if (/\p{Ll}/u.test(prevChar) && /^\p{Ll}/u.test(t)) {
+      else if (!keep && /\p{Ll}/u.test(prevChar) && /^\p{Ll}/u.test(t)) {
         joins.push(`${lastWord(out)}|${nextWord} → ${lastWord(before)}${nextWord}`);
         out = before + t;
       } else {

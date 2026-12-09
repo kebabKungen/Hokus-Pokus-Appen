@@ -39,6 +39,12 @@ export interface UhrExamOptions {
   normVerbalPdf: string;
   normQuantPdf: string;
   dpi?: number;
+  /**
+   * Manuella rättelser efter granskning, t.ex. ett bindestreck som togs bort vid
+   * radbrytning ("Fictionbokhandeln" → "Fiction-bokhandeln"). Varje `from` måste
+   * förekomma minst en gång, annars stoppas bygget.
+   */
+  replacements?: { from: string; to: string }[];
 }
 
 export interface UhrBuild {
@@ -267,5 +273,27 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
     questions,
     norms,
   };
+  applyReplacements(doc, o.replacements ?? []);
   return { doc, review };
+}
+
+/** Tillämpar manuella rättelser på passager, frågor och alternativ. */
+function applyReplacements(doc: ImportDocument, list: { from: string; to: string }[]) {
+  for (const { from, to } of list) {
+    let hits = 0;
+    const fix = (s: string) => {
+      const parts = s.split(from);
+      hits += parts.length - 1;
+      return parts.join(to);
+    };
+    for (const p of doc.passages ?? []) {
+      p.body = fix(p.body);
+      if (p.title) p.title = fix(p.title);
+    }
+    for (const q of doc.questions) {
+      q.stem = fix(q.stem);
+      for (const o of q.options) o.text = fix(o.text);
+    }
+    if (hits === 0) throw new Error(`Rättelsen "${from}" finns inte i provet`);
+  }
 }
