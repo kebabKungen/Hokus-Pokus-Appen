@@ -1,0 +1,12 @@
+# Provmaterial och lokala filer laddas aldrig upp till Vercel.
+content/
+**/*.pdf
+**/node_modules
+**/.next
+**/.turbo
+**/.env.local
+**/.env*.local
+apps/mobile/dist/
+supabase/.temp/
+supabase/.branches/
+*.tsbuildinfo

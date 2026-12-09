@@ -5,8 +5,8 @@ import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// Stockholm – samma region som databasen bör ligga i (kortare svarstider).
-export const preferredRegion = ['arn1'];
+// Samma region som databasen (Supabase eu-central-1 = Frankfurt) ger kortast svarstider.
+export const preferredRegion = ['fra1'];
 export const maxDuration = 60;
 
 let ctx: ServerContext | null = null;

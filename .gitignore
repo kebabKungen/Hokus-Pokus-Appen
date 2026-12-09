@@ -31,3 +31,4 @@ apps/web/next-env.d.ts
 *.tsbuildinfo
 apps/mobile/expo-env.d.ts
 apps/mobile/dist/
+.vercel
