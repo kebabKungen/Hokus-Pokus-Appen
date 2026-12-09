@@ -10,7 +10,7 @@ let aiEnabled: Promise<boolean> | null = null;
 export function useAiEnabled(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    aiEnabled ??= getApi().health().then((h) => h.ai).catch(() => {
+    aiEnabled ??= Promise.all([getApi().health(), getApi().getAiKey().catch(() => null)]).then(([h, k]) => h.ai || !!k?.configured).catch(() => {
       aiEnabled = null;
       return false;
     });

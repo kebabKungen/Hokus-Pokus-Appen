@@ -69,6 +69,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ai_question_reports": {
+                  Row: {
+                    "created_at": string,"id": string,"question_id": string,"reason": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"question_id": string,"reason"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"question_id"?: string,"reason"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_question_reports_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "published_questions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_question_reports_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "questions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_question_reports_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"answer_keys": {
                   Row: {
                     "correct_option_id": string,"notes": string | null,"question_id": string,"question_version": number,"source": Database["public"]['Enums']["answer_key_source"],"verified_at": string | null
@@ -621,14 +653,14 @@ isOneToOne: false
                   ]
                 },"questions": {
                   Row: {
-                    "created_at": string,"difficulty": string | null,"exam_id": string | null,"exam_section_id": string | null,"id": string,"import_batch_id": string | null,"is_active": boolean,"number": number | null,"pass": number | null,"passage_id": string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status": Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_id": string | null,"source_note": string | null,"statements": Json | null,"stem": string,"updated_at": string,"version": number
+                    "created_at": string,"difficulty": string | null,"exam_id": string | null,"exam_section_id": string | null,"id": string,"import_batch_id": string | null,"is_active": boolean,"number": number | null,"owner_user_id": string | null,"pass": number | null,"passage_id": string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status": Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_id": string | null,"source_note": string | null,"statements": Json | null,"stem": string,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"difficulty"?: string | null,"exam_id"?: string | null,"exam_section_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"is_active"?: boolean,"number"?: number | null,"pass"?: number | null,"passage_id"?: string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_id"?: string | null,"source_note"?: string | null,"statements"?: Json | null,"stem": string,"updated_at"?: string,"version"?: number
+                    "created_at"?: string,"difficulty"?: string | null,"exam_id"?: string | null,"exam_section_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"is_active"?: boolean,"number"?: number | null,"owner_user_id"?: string | null,"pass"?: number | null,"passage_id"?: string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_id"?: string | null,"source_note"?: string | null,"statements"?: Json | null,"stem": string,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"difficulty"?: string | null,"exam_id"?: string | null,"exam_section_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"is_active"?: boolean,"number"?: number | null,"pass"?: number | null,"passage_id"?: string | null,"provenance"?: Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section"?: Database["public"]['Enums']["section_code"],"source_id"?: string | null,"source_note"?: string | null,"statements"?: Json | null,"stem"?: string,"updated_at"?: string,"version"?: number
+                    "created_at"?: string,"difficulty"?: string | null,"exam_id"?: string | null,"exam_section_id"?: string | null,"id"?: string,"import_batch_id"?: string | null,"is_active"?: boolean,"number"?: number | null,"owner_user_id"?: string | null,"pass"?: number | null,"passage_id"?: string | null,"provenance"?: Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section"?: Database["public"]['Enums']["section_code"],"source_id"?: string | null,"source_note"?: string | null,"statements"?: Json | null,"stem"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -648,6 +680,12 @@ isOneToOne: false
       columns: ["import_batch_id"]
 isOneToOne: false
       referencedRelation: "import_batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "questions_owner_user_id_fkey"
+      columns: ["owner_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "questions_passage_id_fkey"
@@ -763,6 +801,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_ai_keys": {
+                  Row: {
+                    "ciphertext": string,"created_at": string,"iv": string,"last4": string,"provider": string,"tag": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ciphertext": string,"created_at"?: string,"iv": string,"last4": string,"provider"?: string,"tag": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "ciphertext"?: string,"created_at"?: string,"iv"?: string,"last4"?: string,"provider"?: string,"tag"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_ai_keys_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_statistics": {
                   Row: {
                     "answers": number,"correct": number,"date": string,"section": Database["public"]['Enums']["section_code"],"time_ms": number,"user_id": string
@@ -864,7 +922,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "answer_key_source": "official_key"|"author"|"verified","exam_part": "verbal"|"quant","media_kind": "image"|"diagram"|"map"|"table","privacy_level": "private"|"friends"|"public","provenance": "OFFICIAL"|"ORIGINAL"|"IMPORTED"|"TEST","rights_status": "unknown"|"personal_use"|"licensed"|"own","section_code": "ORD"|"LAS"|"MEK"|"ELF"|"XYZ"|"KVA"|"NOG"|"DTK","session_mode": "quick"|"targeted"|"timed"|"full_exam"|"daily_challenge"|"challenge","session_state": "active"|"paused"|"completed"|"abandoned"
+            "answer_key_source": "official_key"|"author"|"verified"|"ai_generated","exam_part": "verbal"|"quant","media_kind": "image"|"diagram"|"map"|"table","privacy_level": "private"|"friends"|"public","provenance": "OFFICIAL"|"ORIGINAL"|"IMPORTED"|"TEST"|"AI_GENERATED","rights_status": "unknown"|"personal_use"|"licensed"|"own","section_code": "ORD"|"LAS"|"MEK"|"ELF"|"XYZ"|"KVA"|"NOG"|"DTK","session_mode": "quick"|"targeted"|"timed"|"full_exam"|"daily_challenge"|"challenge"|"review"|"ai_practice","session_state": "active"|"paused"|"completed"|"abandoned"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -984,7 +1042,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "answer_key_source": ["official_key", "author", "verified"],"exam_part": ["verbal", "quant"],"media_kind": ["image", "diagram", "map", "table"],"privacy_level": ["private", "friends", "public"],"provenance": ["OFFICIAL", "ORIGINAL", "IMPORTED", "TEST"],"rights_status": ["unknown", "personal_use", "licensed", "own"],"section_code": ["ORD", "LAS", "MEK", "ELF", "XYZ", "KVA", "NOG", "DTK"],"session_mode": ["quick", "targeted", "timed", "full_exam", "daily_challenge", "challenge"],"session_state": ["active", "paused", "completed", "abandoned"]
+            "answer_key_source": ["official_key", "author", "verified", "ai_generated"],"exam_part": ["verbal", "quant"],"media_kind": ["image", "diagram", "map", "table"],"privacy_level": ["private", "friends", "public"],"provenance": ["OFFICIAL", "ORIGINAL", "IMPORTED", "TEST", "AI_GENERATED"],"rights_status": ["unknown", "personal_use", "licensed", "own"],"section_code": ["ORD", "LAS", "MEK", "ELF", "XYZ", "KVA", "NOG", "DTK"],"session_mode": ["quick", "targeted", "timed", "full_exam", "daily_challenge", "challenge", "review", "ai_practice"],"session_state": ["active", "paused", "completed", "abandoned"]
           }
         }
 } as const

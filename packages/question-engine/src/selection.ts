@@ -56,15 +56,16 @@ export function allocate(
 }
 
 /**
- * Prioritet för en fråga (lägre = bättre):
- *  0 aldrig sedd, 1 fel och inte nyligen, 2 rätt och inte nyligen, 3 nyligen sedd.
+ * Prioritet för en fråga: 0 aldrig sedd, 1 fel och inte nyligen, 2 rätt och inte nyligen,
+ * 3 nyligen sedd. `age` (ms sedan senaste svaret) avgör ordningen bland nyligen sedda:
+ * den som sågs längst bort kommer först.
  */
-function priority(id: string, last: Map<string, HistoryEntry>, now: Date, recentDays: number): number {
+function rank(id: string, last: Map<string, HistoryEntry>, now: Date, recentDays: number): { p: number; age: number } {
   const h = last.get(id);
-  if (!h) return 0;
-  const age = (now.getTime() - Date.parse(h.answeredAt)) / DAY;
-  if (age < recentDays) return 3;
-  return h.isCorrect ? 2 : 1;
+  if (!h) return { p: 0, age: Infinity };
+  const age = now.getTime() - Date.parse(h.answeredAt);
+  if (age < recentDays * DAY) return { p: 3, age };
+  return { p: h.isCorrect ? 2 : 1, age };
 }
 
 function shuffle<T>(arr: T[], rng: () => number): T[] {
@@ -76,11 +77,27 @@ function shuffle<T>(arr: T[], rng: () => number): T[] {
   return a;
 }
 
+export interface SelectionResult {
+  ids: string[];
+  /** Sant när alla valda frågor redan besvarats nyligen, dvs. banken är slut för valda delprov. */
+  exhausted: boolean;
+}
+
+interface RankedGroup {
+  g: PoolItem[];
+  p: number;
+  age: number;
+}
+
+/** Lägre prioritet först; bland nyligen sedda den som sågs längst bort först. */
+const byRank = (a: RankedGroup, b: RankedGroup) => a.p - b.p || (a.p === 3 ? b.age - a.age : 0);
+
 /**
  * Väljer frågor för ett träningspass. Frågor som delar en passage (LÄS, ELF, DTK)
  * väljs som en grupp så att användaren inte behöver läsa samma text flera gånger.
+ * Har ett delprov för få frågor fylls resten på från de andra valda delproven.
  */
-export function selectQuestions(input: SelectionInput): string[] {
+export function selectQuestionsDetailed(input: SelectionInput): SelectionResult {
   const recentDays = input.recentDays ?? 14;
   const last = new Map<string, HistoryEntry>();
   for (const h of input.history) {
@@ -88,11 +105,17 @@ export function selectQuestions(input: SelectionInput): string[] {
     if (!prev || prev.answeredAt < h.answeredAt) last.set(h.questionId, h);
   }
   const alloc = allocate(input.sections, input.count, input.weights);
-  const chosen: string[] = [];
+  const chosen = new Set<string>();
+  const priorities = new Map<string, number>();
+  const leftovers: RankedGroup[] = [];
+
+  const take = (r: RankedGroup, need: number): number => {
+    const fresh = r.g.filter((q) => !chosen.has(q.id)).slice(0, need);
+    for (const q of fresh) chosen.add(q.id);
+    return fresh.length;
+  };
 
   for (const section of input.sections) {
-    let need = alloc[section];
-    if (need <= 0) continue;
     let items = input.pool.filter((q) => q.section === section);
     if (input.difficulty) {
       const filtered = items.filter((q) => q.difficulty === input.difficulty);
@@ -107,21 +130,39 @@ export function selectQuestions(input: SelectionInput): string[] {
       groups.set(key, g);
     }
     const ranked = shuffle([...groups.values()], input.rng)
-      .map((g) => ({
-        g: g.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)),
-        p: Math.min(...g.map((q) => priority(q.id, last, input.now, recentDays))),
-      }))
-      .sort((a, b) => a.p - b.p);
+      .map((g): RankedGroup => {
+        const rs = g.map((q) => {
+          const r = rank(q.id, last, input.now, recentDays);
+          priorities.set(q.id, r.p);
+          return r;
+        });
+        // Gruppens prioritet är dess bästa fråga, så en passage med osedda frågor väljs.
+        const best = rs.reduce((a, b) => (b.p < a.p || (b.p === a.p && b.age > a.age) ? b : a));
+        return { g: g.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)), p: best.p, age: best.age };
+      })
+      .sort(byRank);
 
-    for (const { g } of ranked) {
-      if (need <= 0) break;
-      const fresh = g.filter((q) => !chosen.includes(q.id));
-      const take = fresh.slice(0, need);
-      chosen.push(...take.map((q) => q.id));
-      need -= take.length;
+    let need = alloc[section];
+    for (const r of ranked) {
+      if (need > 0) need -= take(r, need);
+      if (r.g.some((q) => !chosen.has(q.id))) leftovers.push(r);
     }
   }
-  return chosen;
+
+  // Underskott: fyll på från övriga delprov, bästa prioritet först.
+  let missing = input.count - chosen.size;
+  if (missing > 0) {
+    for (const r of leftovers.sort(byRank)) {
+      if (missing <= 0) break;
+      missing -= take(r, missing);
+    }
+  }
+  const ids = [...chosen];
+  return { ids, exhausted: ids.length > 0 && ids.every((id) => priorities.get(id) === 3) };
+}
+
+export function selectQuestions(input: SelectionInput): string[] {
+  return selectQuestionsDetailed(input).ids;
 }
 
 /** Daglig utmaning: samma frågor för alla under ett datum (deterministiskt seed). */

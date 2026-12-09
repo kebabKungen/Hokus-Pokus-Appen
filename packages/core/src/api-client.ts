@@ -33,13 +33,13 @@ export function createApiClient(opts: ApiClientOptions): Api {
   const f = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const base = opts.baseUrl.replace(/\/$/, '');
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
     const token = await opts.getAccessToken();
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 20000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs ?? opts.timeoutMs ?? 20000);
     let res: Response;
     try {
       res = await f(`${base}/api${path}`, {
@@ -83,5 +83,13 @@ export function createApiClient(opts: ApiClientOptions): Api {
     listSessions: () => request('GET', '/sessions'),
     sectionHistory: (section) => request('GET', `/history/${section}`),
     exportData: () => request('GET', '/export'),
+    getAiKey: () => request('GET', '/ai-key'),
+    saveAiKey: (apiKey) => request('PUT', '/ai-key', { apiKey }),
+    deleteAiKey: () => request('DELETE', '/ai-key'),
+    aiQuestions: () => request('GET', '/ai-questions'),
+    // Att skapa och kontrollera uppgifter tar tid – vänta upp till fem minuter.
+    generateAiQuestions: (input) => request('POST', '/ai-questions', input, 300_000),
+    reportAiQuestion: (questionId, reason) =>
+      request('POST', `/ai-questions/${encodeURIComponent(questionId)}/report`, reason ? { reason } : {}),
   };
 }

@@ -1,6 +1,17 @@
 import { ZodError, z } from 'zod';
 import { createSessionInputSchema, profileUpdateSchema, submitAnswersInputSchema, type SectionCode } from '@hpq/types';
 import { authenticate, HttpError, type ServerContext } from './context';
+import {
+  aiQuestionOverview,
+  deleteAiKey,
+  generateAiQuestions,
+  generateAiQuestionsSchema,
+  getAiKeyStatus,
+  reportAiQuestion,
+  reportAiQuestionSchema,
+  saveAiKey,
+  saveAiKeySchema,
+} from './ai-practice';
 import { explainQuestion } from './explain';
 import { abandonSession, createSession, finishSession, getSession, getSessionResult, submitAnswers } from './sessions';
 import {
@@ -53,6 +64,16 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/history\/([A-Z]{3})$/, handler: (c, u, p) => sectionHistory(c, u, p[0] as SectionCode) },
   { method: 'GET', pattern: /^\/export$/, handler: (c, u) => exportData(c, u) },
   { method: 'DELETE', pattern: /^\/account$/, handler: (c, u) => deleteAccount(c, u) },
+  { method: 'GET', pattern: /^\/ai-key$/, handler: (c, u) => getAiKeyStatus(c, u) },
+  { method: 'PUT', pattern: /^\/ai-key$/, handler: (c, u, _p, b) => saveAiKey(c, u, saveAiKeySchema.parse(b)) },
+  { method: 'DELETE', pattern: /^\/ai-key$/, handler: (c, u) => deleteAiKey(c, u) },
+  { method: 'GET', pattern: /^\/ai-questions$/, handler: (c, u) => aiQuestionOverview(c, u) },
+  { method: 'POST', pattern: /^\/ai-questions$/, handler: (c, u, _p, b) => generateAiQuestions(c, u, generateAiQuestionsSchema.parse(b)) },
+  {
+    method: 'POST',
+    pattern: /^\/ai-questions\/([\w-]+)\/report$/,
+    handler: (c, u, p, b) => reportAiQuestion(c, u, p[0]!, reportAiQuestionSchema.parse(b ?? {})),
+  },
 ];
 
 const explainInputSchema = z.object({ questionId: z.uuid() });
@@ -70,6 +91,9 @@ export async function handleApi(ctx: ServerContext, req: ApiRequest): Promise<Ap
     const params = path.match(route.pattern)!.slice(1);
     if (path.startsWith('/sessions/') && !UUID.test(params[0] ?? '')) {
       return { status: 404, body: { error: 'Passet hittades inte' } };
+    }
+    if (path.startsWith('/ai-questions/') && !UUID.test(params[0] ?? '')) {
+      return { status: 404, body: { error: 'Uppgiften hittades inte' } };
     }
     const userId = await authenticate(ctx, req.authorization);
     const body = await route.handler(ctx, userId, params, req.body ?? {});

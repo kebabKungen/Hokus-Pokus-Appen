@@ -121,6 +121,7 @@ node apps/web/e2e/smoke.mjs
    | `SUPABASE_SERVICE_ROLE_KEY` | `service_role`-nyckeln (**endast** här) |
    | `ALLOWED_EMAILS` | Din e-postadress (flera separeras med komma). Bara dessa konton släpps in. Saknas den svarar API:t 503. |
    | `ANTHROPIC_API_KEY` | *Valfri.* Slår på AI-förklaringar (se [AI_INTEGRATION.md](AI_INTEGRATION.md)) |
+   | `USER_KEY_ENCRYPTION_SECRET` | *Valfri.* `openssl rand -base64 32`. Låter användare lägga in en egen AI-nyckel för AI-övning |
 4. Klicka **Deploy**. Testa sedan att `https://<din-app>.vercel.app/api/health` svarar `{"ok":true}`.
 
 Sidorna är markerade `noindex`, så sökmotorer indexerar dem inte.

@@ -44,6 +44,7 @@ export class AIError extends Error {
       | 'provider_error'
       | 'refused'
       | 'contradicts_answer_key'
+      | 'invalid_key'
       | 'disabled',
     readonly retryable = false,
   ) {

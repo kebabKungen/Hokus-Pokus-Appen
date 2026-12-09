@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@hpq/database';
 import { handleApi, isAllowedEmail, parseAllowedEmails, type ServerContext } from '@hpq/server';
-import { AIClient, MockProvider, type GenerateRequest } from '@hpq/ai';
-import type { QuestionExplanation } from '@hpq/core';
+import { AIClient, AIError, MockProvider, type GenerateRequest } from '@hpq/ai';
+import type { AiKeyStatus, AiQuestionOverview, GenerateAiQuestionsResult, QuestionExplanation } from '@hpq/core';
 import type { AnswerEvent, SessionPayload, SessionResult, SubmitAnswersResult } from '@hpq/types';
 import type { DashboardData, ProgressData, StatsData } from '@hpq/core';
 import { localEnv } from './env';
@@ -307,6 +307,136 @@ describe('API', () => {
     expect(cachedRes.status).toBe(200);
     const fresh = await handleApi(broke, { method: 'POST', path, authorization: auth, body: { questionId: session.questions[3]!.id } });
     expect(fresh.status).toBe(429);
+  });
+
+  it('Repetera fel och besked när frågebanken är slut', async () => {
+    // Senare än tidigare tester, så att dessa svar är de senaste.
+    clock = new Date(clock.getTime() + 3600000);
+    const all = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 40, sections: ['MEK'] });
+    expect(all.status).toBe(200);
+    await answerAll(all.body, 0.5);
+    await api('POST', `/sessions/${all.body.id}/finish`);
+    const again = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 3, sections: ['MEK'] });
+    expect(again.body.bankExhausted).toBe(true);
+    await api('POST', `/sessions/${again.body.id}/abandon`);
+
+    const wrongIds = all.body.questions.slice(Math.round(all.body.questions.length * 0.5)).map((q) => q.id);
+    const review = await api<SessionPayload>('POST', '/sessions', { mode: 'review', questionCount: 40, sections: ['MEK'] });
+    expect(review.status).toBe(200);
+    expect(review.body.questions.map((q) => q.id).sort()).toEqual([...wrongIds].sort());
+    expect(review.body.bankExhausted).toBeUndefined();
+    await api('POST', `/sessions/${review.body.id}/abandon`);
+
+    // Delprov utan felsvar ger ett tydligt besked.
+    const none = await api<{ error: string }>('POST', '/sessions', { mode: 'review', sections: ['ELF'] });
+    expect(none.status).toBe(400);
+    expect(none.body.error).toMatch(/felsvar/);
+  });
+
+  it('egen AI-nyckel: krypterad, aldrig utlämnad, och AI-uppgifter hålls skilda från banken', async () => {
+    const goodKey = `sk-ant-test-${randomUUID()}`;
+    const seenKeys: string[] = [];
+    const xyz = (stem: string, correct: string) => ({
+      stem,
+      statements: [],
+      options: ['1', '2', '3', '4'].map((text, i) => ({ label: 'ABCD'[i], text })),
+      correctOptionLabel: correct,
+      explanation: `Förklaring till ${stem}`,
+      difficulty: 'easy',
+    });
+    let batch = 0;
+    const provider = (apiKey: string) => {
+      seenKeys.push(apiKey);
+      const mock = new MockProvider({
+        'generate-questions': () => ({
+          questions: [xyz(`AI-fråga ${++batch}a?`, 'B'), xyz(`AI-fråga ${batch}b?`, 'C'), xyz(`AI-fråga ${batch}c?`, 'D')],
+        }),
+        // Den blinda lösningen håller med om allt utom c-frågan.
+        'solve-question': (req: GenerateRequest<unknown>) => ({
+          reasoning: '…',
+          answerLabel: /AI-fråga \d+a/.test(req.prompt) ? 'B' : /AI-fråga \d+b/.test(req.prompt) ? 'C' : 'A',
+          ambiguous: false,
+        }),
+      });
+      return Object.assign(mock, {
+        verifyKey: async () => {
+          if (apiKey.startsWith('sk-ant-bad')) throw new AIError('nej', 'invalid_key');
+        },
+      });
+    };
+    const aiCtx: ServerContext = { ...ctx, userKeySecret: randomBytes(32).toString('base64'), userAiProvider: provider };
+    const call = <T>(method: string, path: string, body?: unknown, auth = token) =>
+      handleApi(aiCtx, { method, path, authorization: `Bearer ${auth}`, body }) as Promise<{ status: number; body: T }>;
+
+    // Utan krypteringsnyckel på servern går funktionen inte att använda.
+    expect((await api<AiKeyStatus>('GET', '/ai-key')).body.available).toBe(false);
+    expect((await api('PUT', '/ai-key', { apiKey: goodKey })).status).toBe(503);
+
+    expect((await call<AiKeyStatus>('GET', '/ai-key')).body).toEqual({ available: true, configured: false, provider: null, last4: null });
+    expect((await call('POST', '/ai-questions', { section: 'XYZ' })).status).toBe(400);
+    expect((await call('PUT', '/ai-key', { apiKey: 'inte-en-nyckel-alls-123456' })).status).toBe(400);
+    expect((await call('PUT', '/ai-key', { apiKey: 'sk-ant-bad-0123456789abcdef' })).status).toBe(400);
+    const saved = await call<AiKeyStatus>('PUT', '/ai-key', { apiKey: goodKey });
+    expect(saved.body).toEqual({ available: true, configured: true, provider: 'anthropic', last4: goodKey.slice(-4) });
+
+    // Bara chiffertext i databasen; nyckeln finns inte i profil eller export.
+    const row = await db.query('select ciphertext, iv, tag from user_ai_keys where user_id = $1', [userId]);
+    expect(JSON.stringify(row.rows)).not.toContain(goodKey);
+    expect(JSON.stringify((await call('GET', '/profile')).body)).not.toContain(goodKey.slice(8));
+    expect(JSON.stringify((await call('GET', '/export')).body)).not.toContain(goodKey.slice(8));
+
+    // Skapa uppgifter: c-frågan förkastas av den blinda kontrollen.
+    const statsBefore = await db.query(`select coalesce(sum(answers), 0)::int as n from user_statistics where user_id = $1`, [userId]);
+    const gen = await call<GenerateAiQuestionsResult>('POST', '/ai-questions', { section: 'XYZ', count: 3 });
+    expect(gen.status).toBe(200);
+    expect(gen.body.created).toBe(2);
+    expect(gen.body.rejected).toBe(1);
+    expect(seenKeys.at(-1)).toBe(goodKey);
+    const aiRows = await db.query(
+      `select q.id, q.provenance, k.source from questions q join answer_keys k on k.question_id = q.id where q.owner_user_id = $1`,
+      [userId],
+    );
+    expect(aiRows.rows).toHaveLength(2);
+    expect(aiRows.rows.every((r) => r.provenance === 'AI_GENERATED' && r.source === 'ai_generated')).toBe(true);
+    const aiIds = new Set(aiRows.rows.map((r) => r.id as string));
+
+    // Vanlig träning och dagens utmaning innehåller aldrig AI-uppgifter.
+    const normal = await call<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 40, sections: ['XYZ'] });
+    expect(normal.body.questions.some((q) => aiIds.has(q.id))).toBe(false);
+    await call('POST', `/sessions/${normal.body.id}/abandon`);
+
+    // AI-övning: bara egna AI-uppgifter, ingen statistik och ingen XP.
+    const practice = await call<SessionPayload>('POST', '/sessions', { mode: 'ai_practice', questionCount: 10, sections: ['XYZ'] });
+    expect(practice.status).toBe(200);
+    expect(practice.body.questions.map((q) => q.id).sort()).toEqual([...aiIds].sort());
+    expect(practice.body.questions.every((q) => q.provenance === 'AI_GENERATED')).toBe(true);
+    const graded = await answerAll(practice.body);
+    expect(graded.graded.every((g) => g.xpAwarded === 0)).toBe(true);
+    const statsAfter = await db.query(`select coalesce(sum(answers), 0)::int as n from user_statistics where user_id = $1`, [userId]);
+    expect(statsAfter.rows[0].n).toBe(statsBefore.rows[0].n);
+
+    // Förklaringen sparades när uppgiften skapades – ingen ny AI-körning.
+    const q0 = practice.body.questions[0]!;
+    const ex = await call<QuestionExplanation>('POST', `/sessions/${practice.body.id}/explain`, { questionId: q0.id });
+    expect(ex.status).toBe(200);
+    expect(ex.body.explanation.summary).toBe(`Förklaring till ${q0.stem}`);
+
+    // En annan användare ser inte uppgifterna och kan inte rapportera dem.
+    const other = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
+    const { data: o } = await other.auth.signUp({ email: `test-srv-d${Date.now()}@example.com`, password: 'hemligt-lösenord-123' });
+    const otherToken = o.session!.access_token;
+    expect((await call('POST', '/sessions', { mode: 'ai_practice', sections: ['XYZ'] }, otherToken)).status).toBe(400);
+    expect((await call('POST', `/ai-questions/${q0.id}/report`, {}, otherToken)).status).toBe(404);
+    expect((await call<AiKeyStatus>('GET', '/ai-key', undefined, otherToken)).body.configured).toBe(false);
+
+    // Rapportera fel: uppgiften tas bort ur övningen.
+    expect((await call('POST', `/ai-questions/${q0.id}/report`, { reason: 'Fel facit' })).status).toBe(200);
+    const overview = await call<AiQuestionOverview>('GET', '/ai-questions');
+    expect(overview.body.bySection.XYZ).toBe(1);
+
+    expect((await call<AiKeyStatus>('DELETE', '/ai-key')).body.configured).toBe(false);
+    const left = await db.query('select count(*)::int as n from user_ai_keys where user_id = $1', [userId]);
+    expect(left.rows[0].n).toBe(0);
   });
 
   it('raderar kontot', async () => {

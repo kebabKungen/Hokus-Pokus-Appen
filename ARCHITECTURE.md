@@ -74,7 +74,7 @@ Det här dokumentet beskriver *hur* systemet är byggt. *Vad* som byggs och i vi
 1. **Ren affärslogik.** `scoring`, `gamification`, `question-engine` är rena TypeScript-funktioner utan React, Supabase eller nätverk. De körs i klient (för omedelbar feedback/optimistisk UI), i Edge Functions (auktoritativt) och i tester – **samma kod överallt**.
 2. **Servern är sanningskällan.** Klienten skickar *händelser* (”jag svarade B på fråga X efter 41 s”). Servern rättar, ger XP, uppdaterar streak och estimat. Klienten får aldrig skriva till `xp_transactions`, `score_estimates`, `streaks` eller `user_achievements`.
 3. **Append-only för historik.** Svar, XP-transaktioner och estimat skrivs som nya rader, aldrig över. Allt kan räknas om med en ny modellversion utan att gamla resultat försvinner.
-4. **Proveniens överallt.** Varje fråga vet varifrån den kommer, vilken status den har (`OFFICIAL`/`ORIGINAL`/`IMPORTED`/`TEST`) och om den får distribueras.
+4. **Proveniens överallt.** Varje fråga vet varifrån den kommer, vilken status den har (`OFFICIAL`/`ORIGINAL`/`IMPORTED`/`TEST`/`AI_GENERATED`) och om den får distribueras.
 
 ---
 
@@ -157,7 +157,7 @@ item_statistics      per fråga: n_svar, p_correct, svarsfördelning, kalibrerad
 ```
 
 - `answer_keys` är separat från `questions` så att facit **aldrig** skickas till klienten innan svar lämnats (RLS: ingen läsrätt för `authenticated`; rättning sker i Edge Function/`security definer`-RPC).
-- `questions.provenance` ∈ `OFFICIAL | ORIGINAL | IMPORTED | TEST`. Kravspecen har tre typer; `TEST` läggs till för testdata så att den aldrig kan förväxlas med riktigt innehåll.
+- `questions.provenance` ∈ `OFFICIAL | ORIGINAL | IMPORTED | TEST | AI_GENERATED`. Kravspecen har tre typer; `TEST` läggs till för testdata så att den aldrig kan förväxlas med riktigt innehåll, och `AI_GENERATED` för användarens egna AI-uppgifter (alltid med `owner_user_id`, aldrig i banken).
 - `questions.rights_status` ∈ `unknown | personal_use | licensed | own`. Vilka statusar som är synliga styrs av instansens konfiguration (`content_policy`): i din privata instans visas `personal_use`; om appen någon gång delas krävs `licensed`/`own` (RLS + vy `published_questions`).
 - Constraint: `provenance = 'OFFICIAL'` kräver `exam_id`, `source_id` och en `answer_keys`-rad med `source = 'official_key'` (kontrolleras vid publicering via trigger).
 - `exams` + `exam_sections` modellerar riktig provstruktur, inklusive att ett provpass kan vara oormerat utprövningspass.
@@ -295,25 +295,24 @@ källa (PDF / JSON / CSV)
 
 ---
 
-## 8. AI-arkitektur (förberedd i MVP, aktiveras fas 3)
+## 8. AI-arkitektur
 
 Detaljer i `AI_INTEGRATION.md`.
 
 ```
 packages/ai
-├─ provider.ts        interface AIProvider { generate<T>(req: {prompt, schema: ZodSchema<T>, ...}): Promise<AIResult<T>> }
-├─ adapters/          anthropic.ts, openai.ts, mock.ts
-├─ prompts/           versionerade mallar: explain-answer, step-by-step, mistake-analysis, study-plan
-├─ schemas/           Zod-scheman för varje svarstyp (strukturerad JSON)
-├─ services/          ExplanationService, AnalysisService, PlanService (beror bara på AIProvider)
-└─ middleware/        retry m. backoff, timeout, rate limit, budget, loggning, cache
+├─ provider.ts        interface AIProvider { generate<T>(req: {prompt, schema: ZodSchema<T>, ...}): Promise<GenerateResult<T>> }
+├─ adapters/          anthropic.ts (Claude), mock.ts
+├─ prompts/           versionerade mallar: explain-answer, generate-questions, solve-question, mistake-analysis, study-plan
+├─ schemas.ts         Zod-scheman för varje svarstyp (strukturerad JSON)
+├─ services.ts        ExplanationService, QuestionGenerationService, AnalysisService (beror bara på AIProvider)
+└─ middleware.ts      retry m. backoff, rate limit, budget, kill-switch, loggning
 ```
 
-- Körs **endast server-side** (Edge Function `ai-*`). Nycklar ligger som Supabase secrets.
-- **Facit är sanningskällan:** prompten får rätt svar som indata; AI förklarar, rättar aldrig. Svar som motsäger facit förkastas av en validator.
-- **Kostnadskontroll:** förklaringar för (fråga, valt alternativ) är oberoende av användaren → cachas i `ai_evaluations` och delas mellan alla användare. Kostnad skalar med antal frågor, inte antal användare. Personliga analyser har kvot per användare och dygn samt global månadsbudget med kill-switch.
-- **Dataminimering:** AI får endast pseudonymiserad, aggregerad prestationsdata – aldrig e-post, namn eller rå profil.
-- **Asynkront:** tunga jobb (studieplaner, batch-förgenerering) läggs i kö (Postgres-tabell + `pg_cron`/Supabase Queues) och resultat levereras via Realtime.
+- Körs **endast server-side**, i Next.js-routen `/api` (`packages/server`). Serverns nyckel är en miljövariabel i Vercel. Användarnas egna nycklar sparas krypterade (AES-256-GCM) i `user_ai_keys`, som bara servern når.
+- **Facit är sanningskällan** för riktiga uppgifter: prompten får rätt svar som indata; AI förklarar, rättar aldrig. Svar som motsäger facit förkastas av en validator. AI-genererade uppgifter (`AI_GENERATED`) har AI:ns facit, kontrolleras med en blind lösning, är privata för användaren och hålls utanför statistik, poänguppskattning och prov.
+- **Kostnadskontroll:** förklaringar för (fråga, valt alternativ) är oberoende av användaren → cachas i `ai_evaluations` och delas mellan alla användare. Kostnad skalar med antal frågor, inte antal användare. Serverns AI har en månadsbudget med kill-switch; AI-övning betalas med användarens egen nyckel.
+- **Dataminimering:** AI får aldrig e-post, namn eller rå profil.
 - `mock`-adaptern används i alla tester och i dev.
 
 ---

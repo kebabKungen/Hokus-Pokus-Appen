@@ -325,7 +325,27 @@ export default function SessionScreen() {
   useEffect(load, [load]);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      {s?.bankExhausted && <ExhaustedNote mode={s.mode} />}
       {error ? <View style={{ padding: 16 }}><ErrorView message={error} retry={load} /></View> : !s ? <Loading /> : s.config.immediateFeedback ? <Practice s={s} /> : <Exam s={s} />}
     </SafeAreaView>
+  );
+}
+
+/** Visas när alla frågor i valda delprov redan besvarats nyligen. */
+function ExhaustedNote({ mode }: { mode: SessionPayload['mode'] }) {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+      <Card>
+        <T size="sm" bold>Du har gjort alla uppgifter i de här delproven nyligen.</T>
+        <T size="sm" muted>
+          {mode === 'ai_practice'
+            ? 'Skapa fler AI-uppgifter under Träna för att få nya.'
+            : 'Uppgifterna du får nu är repetition. Vill du ha nya kan du skapa AI-uppgifter under Träna, eller välja fler delprov.'}
+        </T>
+        <Button variant="ghost" title="Stäng" onPress={() => setOpen(false)} />
+      </Card>
+    </View>
   );
 }

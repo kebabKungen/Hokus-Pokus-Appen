@@ -28,6 +28,18 @@ export class AnthropicProvider implements AIProvider {
     this.effort = opts.effort ?? 'medium';
   }
 
+  /** Kontrollerar att nyckeln fungerar utan att generera något (kostar inga tokens). */
+  async verifyKey(): Promise<void> {
+    try {
+      await this.client.models.list({ limit: 1 });
+    } catch (err) {
+      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+        throw new AIError('API-nyckeln godtas inte av Anthropic', 'invalid_key');
+      }
+      throw new AIError('Kunde inte kontrollera nyckeln just nu', 'provider_error', true);
+    }
+  }
+
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
     try {
       const response = await this.client.beta.messages.parse({
@@ -63,6 +75,9 @@ export class AnthropicProvider implements AIProvider {
       };
     } catch (err) {
       if (err instanceof AIError) throw err;
+      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+        throw new AIError('API-nyckeln godtas inte av Anthropic', 'invalid_key');
+      }
       if (err instanceof Anthropic.RateLimitError) {
         throw new AIError('Leverantören begränsar anropen', 'rate_limited', true);
       }

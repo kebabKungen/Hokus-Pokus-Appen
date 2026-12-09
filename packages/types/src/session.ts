@@ -9,6 +9,8 @@ export const SESSION_MODES = [
   'full_exam',
   'daily_challenge',
   'challenge',
+  'review',
+  'ai_practice',
 ] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
@@ -19,6 +21,8 @@ export const SESSION_MODE_LABELS: Record<SessionMode, string> = {
   full_exam: 'Helt prov',
   daily_challenge: 'Dagens utmaning',
   challenge: 'Utmaning',
+  review: 'Repetera fel',
+  ai_practice: 'AI-övning',
 };
 
 export const SESSION_STATES = ['active', 'paused', 'completed', 'abandoned'] as const;
@@ -74,6 +78,8 @@ export const sessionPayloadSchema = z.object({
   passes: z
     .array(z.object({ pass: z.number(), part: z.enum(['verbal', 'quant']), minutes: z.number() }))
     .optional(),
+  /** Sant när alla valda frågor redan besvarats nyligen (frågebanken räcker inte längre). */
+  bankExhausted: z.boolean().optional(),
 });
 export type SessionPayload = z.infer<typeof sessionPayloadSchema>;
 

@@ -185,6 +185,29 @@ export interface QuestionExplanation {
   };
 }
 
+/** Status för användarens egen AI-nyckel. Nyckeln själv lämnas aldrig ut. */
+export interface AiKeyStatus {
+  available: boolean;
+  configured: boolean;
+  provider: 'anthropic' | null;
+  last4: string | null;
+}
+
+export type AiSection = 'ORD' | 'MEK' | 'XYZ' | 'KVA' | 'NOG';
+
+export interface AiQuestionOverview {
+  sections: AiSection[];
+  bySection: Record<AiSection, number>;
+  total: number;
+}
+
+export interface GenerateAiQuestionsResult {
+  created: number;
+  rejected: number;
+  reasons: string[];
+  bySection: Record<AiSection, number>;
+}
+
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
@@ -203,4 +226,10 @@ export interface Api {
   listSessions(): Promise<SessionHistoryItem[]>;
   sectionHistory(section: SectionCode): Promise<QuestionHistoryItem[]>;
   exportData(): Promise<unknown>;
+  getAiKey(): Promise<AiKeyStatus>;
+  saveAiKey(apiKey: string): Promise<AiKeyStatus>;
+  deleteAiKey(): Promise<AiKeyStatus>;
+  aiQuestions(): Promise<AiQuestionOverview>;
+  generateAiQuestions(input: { section: AiSection; count?: number; difficulty?: 'easy' | 'medium' | 'hard' | null }): Promise<GenerateAiQuestionsResult>;
+  reportAiQuestion(questionId: string, reason?: string): Promise<{ ok: true }>;
 }

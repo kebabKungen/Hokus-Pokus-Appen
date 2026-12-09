@@ -230,7 +230,7 @@ export async function getStats(ctx: ServerContext, userId: string): Promise<Stat
       .eq('user_id', userId)
       .order('created_at', { ascending: false }),
     fetchAll((from, to) =>
-      ctx.db.from('practice_answers').select('question_id, is_correct, questions(difficulty)').eq('user_id', userId).range(from, to),
+      ctx.db.from('practice_answers').select('question_id, is_correct, questions!inner(difficulty)').eq('user_id', userId).is('questions.owner_user_id', null).range(from, to),
     ),
     sectionSignals(ctx, userId),
   ]);

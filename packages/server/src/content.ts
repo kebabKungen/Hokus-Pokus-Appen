@@ -28,6 +28,7 @@ export async function loadPool(ctx: ServerContext, sections?: SectionCode[]): Pr
       .select('id, section, passage_id, exam_id, difficulty, number, provenance')
       .eq('is_active', true)
       .in('rights_status', rights)
+      .is('owner_user_id', null)
       .order('id')
       .range(from, to);
     if (sections?.length) q = q.in('section', sections);
@@ -45,6 +46,23 @@ export async function loadPool(ctx: ServerContext, sections?: SectionCode[]): Pr
       difficulty: r.difficulty as PoolItem['difficulty'],
       number: r.number,
     }));
+}
+
+/** Användarens egna AI-genererade uppgifter (bara för AI-övning). */
+export async function loadOwnAiPool(ctx: ServerContext, userId: string, sections?: SectionCode[]): Promise<PoolItem[]> {
+  const rows = await fetchAll((from, to) => {
+    let q = ctx.db
+      .from('questions')
+      .select('id, section, difficulty')
+      .eq('owner_user_id', userId)
+      .eq('provenance', 'AI_GENERATED')
+      .eq('is_active', true)
+      .order('id')
+      .range(from, to);
+    if (sections?.length) q = q.in('section', sections);
+    return q;
+  });
+  return rows.map((r) => ({ id: r.id, section: r.section as SectionCode, difficulty: r.difficulty as PoolItem['difficulty'] }));
 }
 
 /**
@@ -186,6 +204,7 @@ export async function bankOverview(ctx: ServerContext) {
     .from('questions')
     .select('id', { count: 'exact', head: true })
     .neq('provenance', 'TEST')
+    .is('owner_user_id', null)
     .eq('is_active', true);
   return { total: pool.length, bySection, testDataOnly: (count ?? 0) === 0 };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIClient } from './middleware';
 import { MockProvider } from './adapters/mock';
-import { ExplanationService, type ExplanationCache } from './services';
+import { checkGeneratedQuestion, ExplanationService, QuestionGenerationService, type ExplanationCache } from './services';
 import { AIError } from './provider';
 import type { Explanation } from './schemas';
 
@@ -68,5 +68,45 @@ describe('AI-lager', () => {
     const svc = new ExplanationService(new AIClient(provider, { log: (e) => logs.push(e) }), memoryCache());
     await svc.explain('q1', 1, input);
     expect(logs).toHaveLength(1);
+  });
+});
+
+describe('AI-genererade uppgifter', () => {
+  const xyz = (stem: string, correct: 'A' | 'B' | 'C' | 'D') => ({
+    stem,
+    statements: [],
+    options: ['1', '2', '3', '4'].map((text, i) => ({ label: 'ABCD'[i] as 'A', text })),
+    correctOptionLabel: correct,
+    explanation: 'Räkna.',
+    difficulty: 'easy' as const,
+  });
+
+  it('behåller bara uppgifter där den blinda lösningen stämmer', async () => {
+    const provider = new MockProvider({
+      'generate-questions': { questions: [xyz('Vad är 1+1?', 'B'), xyz('Vad är 2+1?', 'C'), xyz('Vad är 1+3?', 'D')] },
+      'solve-question': (req: { prompt: string }) => ({
+        reasoning: '…',
+        answerLabel: req.prompt.includes('2+1') ? 'A' : req.prompt.includes('1+3') ? 'D' : 'B',
+        ambiguous: req.prompt.includes('1+3'),
+      }),
+    });
+    const svc = new QuestionGenerationService(new AIClient(provider));
+    const r = await svc.generate({ section: 'XYZ', count: 3, avoid: [] }, 'u1');
+    expect(r.accepted.map((q) => q.stem)).toEqual(['Vad är 1+1?']);
+    expect(r.rejected.map((q) => q.reason).sort()).toEqual(['kontrollen fick ett annat svar', 'tvetydig enligt kontrollen']);
+  });
+
+  it('förkastar fel form och skriver fasta KVA-alternativ', () => {
+    const bad = { ...xyz('x', 'A'), options: xyz('x', 'A').options.slice(0, 3) };
+    expect(checkGeneratedQuestion('XYZ', bad).ok).toBe(false);
+    const kva = {
+      ...xyz('Jämför kvantitet I och kvantitet II.', 'C'),
+      statements: ['Kvantitet I: 1/2', 'Kvantitet II: 0,5'],
+      options: ['större', 'mindre', 'lika', 'vet ej'].map((text, i) => ({ label: 'ABCD'[i] as 'A', text })),
+    };
+    const r = checkGeneratedQuestion('KVA', kva);
+    expect(r.ok && r.question.options[2]!.text).toBe('I är lika med II');
+    expect(checkGeneratedQuestion('KVA', { ...kva, statements: [] }).ok).toBe(false);
+    expect(checkGeneratedQuestion('MEK', xyz('Utan lucka.', 'A')).ok).toBe(false);
   });
 });

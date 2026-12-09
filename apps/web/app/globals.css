@@ -134,3 +134,4 @@ table.data th { background: var(--c-surface-muted); }
 .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--c-bg-elevated); border: 2px solid var(--c-xp); border-radius: 16px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.15); animation: pop .3s ease; max-width: 90vw; }
 .skeleton { background: linear-gradient(90deg, var(--c-surface-muted), var(--c-border), var(--c-surface-muted)); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 16px; min-height: 80px; }
 @keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.pill.ai { background: var(--c-xp-soft); color: var(--c-text); }

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { SECTIONS, type Passage, type Question, type QuestionMedia } from '@hpq/types';
+import { getApi } from '@/lib/api';
 import { SectionPill } from './ui';
 
 function Media({ m }: { m: QuestionMedia }) {
@@ -67,6 +68,34 @@ export function PassageView({ passage }: { passage: Passage }) {
 
 export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong';
 
+/** Märkning av AI-genererade uppgifter, med möjlighet att rapportera fel. */
+function AiBadge({ questionId }: { questionId: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  async function report() {
+    const reason = prompt('Vad är fel med uppgiften? (frivilligt)');
+    if (reason === null) return;
+    setState('busy');
+    try {
+      await getApi().reportAiQuestion(questionId, reason || undefined);
+      setState('done');
+    } catch {
+      setState('error');
+    }
+  }
+  return (
+    <span className="row" style={{ gap: 6 }}>
+      <span className="pill ai" title="Skriven av AI med din egen nyckel. Facit är AI:ns och kan vara fel.">🤖 AI-genererad – kan innehålla fel</span>
+      {state === 'done' ? (
+        <span className="xs muted">Rapporterad – visas inte igen</span>
+      ) : (
+        <button type="button" className="btn ghost small" disabled={state === 'busy'} onClick={report}>
+          {state === 'error' ? 'Försök igen' : 'Rapportera fel'}
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function QuestionView({
   question,
   passage,
@@ -99,6 +128,7 @@ export function QuestionView({
         <span className="small muted">{info.name}</span>
         <span className="spacer" />
         {question.provenance === 'TEST' && <span className="pill test" title={question.sourceNote ?? ''}>TESTDATA</span>}
+        {question.provenance === 'AI_GENERATED' && <AiBadge questionId={question.id} />}
         {question.provenance === 'OFFICIAL' && question.sourceNote && <span className="xs muted">{question.sourceNote}</span>}
       </div>
       {passage && <PassageView passage={passage} />}

@@ -1,6 +1,7 @@
 import { AIError, ExplanationService, explainAnswerV1, type Explanation, type ExplanationCache } from '@hpq/ai';
 import type { DataTable, SectionCode } from '@hpq/types';
 import { HttpError, type ServerContext } from './context';
+import { userAiClient } from './ai-practice';
 import { loadAnswerKeys, loadQuestions } from './content';
 
 export interface ExplainResult {
@@ -55,8 +56,6 @@ export async function explainQuestion(
   sessionId: string,
   questionId: string,
 ): Promise<ExplainResult> {
-  if (!ctx.ai) throw new HttpError(503, 'AI-förklaringar är inte aktiverade på servern');
-
   const { data: session } = await ctx.db
     .from('practice_sessions')
     .select('id, mode, state, items')
@@ -84,6 +83,28 @@ export async function explainQuestion(
   const { questions, passages } = await loadQuestions(ctx, [questionId]);
   const q = questions[0];
   if (!q) throw new HttpError(404, 'Frågan hittades inte');
+
+  // AI-uppgifter har redan en förklaring från när de skapades – ingen ny AI-körning behövs.
+  if (q.provenance === 'AI_GENERATED') {
+    const { data: key } = await ctx.db
+      .from('answer_keys')
+      .select('correct_option_id, notes')
+      .eq('question_id', questionId)
+      .eq('question_version', q.version)
+      .maybeSingle();
+    const label = q.options.find((o) => o.id === key?.correct_option_id)?.label;
+    if (!key || !label) throw new HttpError(500, 'Facit saknas för frågan');
+    return {
+      questionId,
+      cached: true,
+      explanation: { correctOptionLabel: label as Explanation['correctOptionLabel'], summary: key.notes ?? 'AI:n gav ingen förklaring.', steps: [], whyOthersAreWrong: [], tip: null },
+    };
+  }
+
+  // Serverns AI i första hand; annars användarens egen nyckel (då betalar användaren och serverns budget gäller inte).
+  const own = ctx.ai ? null : await userAiClient(ctx, userId);
+  const ai = ctx.ai ?? own;
+  if (!ai) throw new HttpError(503, 'AI-förklaringar är inte aktiverade. Lägg in en egen AI-nyckel under Inställningar.');
   const passage = q.passageId ? passages.find((p) => p.id === q.passageId) : undefined;
   const media = [...(q.media ?? []), ...(passage?.media ?? [])];
   if (media.some((m) => m.kind !== 'table' || !m.table)) {
@@ -99,7 +120,7 @@ export async function explainQuestion(
   const tables = media.map((m) => tableText(m.table!)).join('\n\n');
   const passageText = [passage?.title, passage?.body, tables].filter(Boolean).join('\n\n') || null;
 
-  if (ctx.aiMonthlyBudgetUsd !== undefined) {
+  if (!own && ctx.aiMonthlyBudgetUsd !== undefined) {
     const now = ctx.now();
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
     const { data: spent } = await ctx.db.from('ai_evaluations').select('cost_usd').gte('created_at', monthStart);
@@ -114,7 +135,7 @@ export async function explainQuestion(
     }
   }
 
-  const service = new ExplanationService(ctx.ai, dbExplanationCache(ctx, questionId, userId));
+  const service = new ExplanationService(ai, dbExplanationCache(ctx, questionId, userId));
   try {
     const { explanation, cached } = await service.explain(questionId, q.version, {
       section: q.section as SectionCode,
@@ -128,6 +149,7 @@ export async function explainQuestion(
     return { questionId, explanation, cached };
   } catch (err) {
     if (err instanceof AIError) {
+      if (err.code === 'invalid_key') throw new HttpError(400, 'Din AI-nyckel godtas inte längre. Spara en ny under Inställningar.', { code: err.code });
       const status = err.code === 'rate_limited' || err.code === 'budget_exceeded' ? 429 : err.code === 'disabled' ? 503 : 502;
       throw new HttpError(status, err.message, { code: err.code });
     }

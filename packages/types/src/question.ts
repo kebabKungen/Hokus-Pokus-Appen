@@ -7,9 +7,14 @@ import { SECTION_CODES } from './sections';
  *  - ORIGINAL  egenproducerad fråga
  *  - IMPORTED  importerad men ännu inte verifierad
  *  - TEST      testdata för utveckling – får aldrig förväxlas med riktigt innehåll
+ *  - AI_GENERATED  skriven av AI med användarens egen nyckel; privat för användaren,
+ *                  facit är AI:ns och används bara i AI-övning
  */
-export const PROVENANCES = ['OFFICIAL', 'ORIGINAL', 'IMPORTED', 'TEST'] as const;
+export const PROVENANCES = ['OFFICIAL', 'ORIGINAL', 'IMPORTED', 'TEST', 'AI_GENERATED'] as const;
 export type Provenance = (typeof PROVENANCES)[number];
+
+/** Proveniens som får förekomma i importfiler (AI-uppgifter skapas bara av servern). */
+export const IMPORTABLE_PROVENANCES = ['OFFICIAL', 'ORIGINAL', 'IMPORTED', 'TEST'] as const;
 
 /** Rätt att visa innehållet. Se PLAN.md §1a. */
 export const RIGHTS_STATUSES = ['unknown', 'personal_use', 'licensed', 'own'] as const;

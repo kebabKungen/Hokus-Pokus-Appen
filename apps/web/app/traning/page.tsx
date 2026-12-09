@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { SECTIONS, SECTION_CODES, SECTIONS_BY_PART, type SectionCode } from '@hpq/types';
+import { AiPracticeCard } from '@/components/AiPractice';
 import { AppShell } from '@/components/AppShell';
 import { TopBar } from '@/components/ui';
 import { useStartSession } from '@/lib/start';
@@ -36,6 +37,11 @@ function Training() {
           <span className="bold">Dagens utmaning</span>
           <span className="small muted">10 frågor, samma hela dagen</span>
         </button>
+        <button className="card clickable stack-sm" style={{ textAlign: 'left', font: 'inherit' }} disabled={busy} onClick={() => start({ mode: 'review', questionCount: 10, sections })}>
+          <span style={{ fontSize: 28 }}>🔁</span>
+          <span className="bold">Repetera fel</span>
+          <span className="small muted">Frågor du svarade fel på senast, i valda delprov</span>
+        </button>
         <Link href="/prov" className="card clickable stack-sm">
           <span style={{ fontSize: 28 }}>📜</span>
           <span className="bold">Helt prov</span>
@@ -43,6 +49,8 @@ function Training() {
         </Link>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+
+      <AiPracticeCard />
 
       <div className="card stack">
         <h2>Välj delprov</h2>

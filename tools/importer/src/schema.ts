@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SECTION_CODES, mediaSchema, PROVENANCES, RIGHTS_STATUSES } from '@hpq/types';
+import { SECTION_CODES, mediaSchema, IMPORTABLE_PROVENANCES as PROVENANCES, RIGHTS_STATUSES } from '@hpq/types';
 
 /**
  * Kanoniskt importformat för prov: hpq-exam-import@1.

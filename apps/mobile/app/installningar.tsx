@@ -4,6 +4,7 @@ import { Alert, TextInput, View } from 'react-native';
 import { formatHp } from '@hpq/types';
 import { Button, Card, Choice, ErrorView, Loading, Screen, T, styles } from '@/components';
 import { API_URL, getApi, supabase } from '@/client';
+import { AiKeyCard } from '@/AiPractice';
 import { useColors } from '@/theme';
 import { useData } from '@/use-data';
 
@@ -69,6 +70,7 @@ export default function Settings() {
         {msg && <T bold>{msg}</T>}
         <Button title="Spara" onPress={save} />
       </Card>
+      <AiKeyCard />
       <Button variant="danger" title="Radera konto" onPress={remove} />
     </Screen>
   );

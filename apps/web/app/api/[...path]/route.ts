@@ -7,7 +7,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // Samma region som databasen (Supabase eu-central-1 = Frankfurt) ger kortast svarstider.
 export const preferredRegion = ['fra1'];
-export const maxDuration = 60;
+// AI-uppgifter skapas med användarens nyckel och kan ta upp till ett par minuter.
+export const maxDuration = 300;
 
 let ctx: ServerContext | null = null;
 function context(): ServerContext {
@@ -20,6 +21,9 @@ function context(): ServerContext {
       now: () => new Date(),
       allowedEmails: parseAllowedEmails(process.env.ALLOWED_EMAILS),
       ...aiConfig(),
+      // Egna AI-nycklar krypteras med en hemlighet som bara finns i serverns miljö.
+      userKeySecret: process.env.USER_KEY_ENCRYPTION_SECRET || undefined,
+      userAiProvider: (apiKey) => new AnthropicProvider({ apiKey, model: process.env.USER_AI_MODEL || undefined }),
     };
   }
   return ctx;
@@ -68,6 +72,7 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
 export const GET = handle;
 export const POST = handle;
 export const PATCH = handle;
+export const PUT = handle;
 export const DELETE = handle;
 export function OPTIONS() {
   return new Response(null, { status: 204 });

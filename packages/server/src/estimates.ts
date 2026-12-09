@@ -65,7 +65,8 @@ export async function loadScoringResponses(ctx: ServerContext, userId: string): 
       .order('answered_at')
       .range(from, to),
   );
-  return rows.map((r) => ({
+  // AI-övning räknas inte in i poänguppskattningen.
+  return rows.filter((r) => (r.practice_sessions as { mode: string } | null)?.mode !== 'ai_practice').map((r) => ({
     questionId: r.question_id,
     section: r.section as SectionCode,
     isCorrect: r.is_correct,

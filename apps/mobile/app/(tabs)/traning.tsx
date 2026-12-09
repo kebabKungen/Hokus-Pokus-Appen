@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { SECTIONS, SECTIONS_BY_PART, SECTION_CODES, type SectionCode } from '@hpq/types';
 import { Button, Card, Choice, Row, Screen, T, styles } from '@/components';
+import { AiPracticeCard } from '@/AiPractice';
 import { useStartSession } from '@/start';
 import { useColors } from '@/theme';
 
@@ -35,6 +36,7 @@ export default function Training() {
         <Button variant="secondary" title="Välj prov" onPress={() => router.push('/prov')} />
       </Card>
       {error && <T color={c.danger}>{error}</T>}
+      <AiPracticeCard />
       <Card>
         <T size="lg" bold>Välj delprov</T>
         {(['verbal', 'quant'] as const).map((part) => (
@@ -63,6 +65,11 @@ export default function Training() {
           <Switch value={timed} onValueChange={setTimed} trackColor={{ true: c.primary, false: c.border }} />
         </Row>
         <Button title="Starta" loading={busy} onPress={() => start({ mode: timed ? 'timed' : 'quick', sections, questionCount: count })} />
+      </Card>
+      <Card>
+        <T bold>🔁 Repetera fel</T>
+        <T size="sm" muted>Frågor du svarade fel på senast, i delproven du valt ovan</T>
+        <Button variant="secondary" title="Repetera" disabled={busy} onPress={() => start({ mode: 'review', sections, questionCount: count })} />
       </Card>
     </Screen>
   );

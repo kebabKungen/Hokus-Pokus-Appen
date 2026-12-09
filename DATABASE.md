@@ -47,6 +47,15 @@ Postgres i Supabase. Schemat ligger i `supabase/migrations/` och tillämpas med 
 ### Förberett för senare (`…_social_ai.sql`)
 `friend_requests`, `friendships`, `challenges`, `challenge_participants`, `leaderboards` och `ai_evaluations`. Tabellerna har schema och RLS men används inte i MVP.
 
+### Egen AI-nyckel och AI-övning (`…_new_enum_values.sql`, `…_user_ai.sql`)
+| Tabell / kolumn | Innehåll |
+|---|---|
+| `questions.owner_user_id` | Ägare av en AI-genererad uppgift. Check: `provenance = 'AI_GENERATED'` om och endast om ägare finns. Banken (`loadPool`) tar bara frågor utan ägare. |
+| `user_ai_keys` | Användarens egen Anthropic-nyckel, krypterad (AES-256-GCM: `ciphertext`, `iv`, `tag`) och `last4`. RLS utan policies: bara servern. |
+| `ai_question_reports` | Rapporterade felaktiga AI-uppgifter (uppgiften avaktiveras). |
+
+Nya enum-värden: `session_mode` `review` och `ai_practice`, `provenance` `AI_GENERATED`, `answer_key_source` `ai_generated`. Triggern `on_answer_inserted` hoppar över svar på AI-uppgifter, så de räknas inte i `user_statistics` eller `item_statistics`.
+
 ## Funktioner och triggers
 - `handle_new_user()` skapar profil och streak vid registrering.
 - `on_answer_inserted()` uppdaterar `user_statistics` och `item_statistics`.

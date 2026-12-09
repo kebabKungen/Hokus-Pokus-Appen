@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { AiBadge } from '@/AiPractice';
 import { SECTIONS, type Passage, type Question, type QuestionMedia } from '@hpq/types';
 import { radii, spacing } from '@hpq/ui';
 import { Card, Pill, Row, SectionPill, T } from './components';
@@ -97,6 +98,7 @@ export function QuestionView({
         <T size="sm" muted style={{ flex: 1 }}>{SECTIONS[question.section].name}</T>
         {question.provenance === 'TEST' && <Pill bg={c.dangerSoft}>TESTDATA</Pill>}
       </Row>
+      {question.provenance === 'AI_GENERATED' && <AiBadge questionId={question.id} />}
       {passage && <PassageView passage={passage} />}
       <Rich text={question.stem} size={18} weight="600" />
       {question.statements?.map((s, i) => (

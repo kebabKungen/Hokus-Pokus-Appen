@@ -366,7 +366,29 @@ function Player() {
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? ''} retry={reload} />;
   if (data.state === 'completed' || data.state === 'abandoned') return <Loading />;
-  return data.config.immediateFeedback ? <PracticePlayer s={data} /> : <ExamPlayer s={data} />;
+  return (
+    <>
+      {data.bankExhausted && <ExhaustedNote mode={data.mode} />}
+      {data.config.immediateFeedback ? <PracticePlayer s={data} /> : <ExamPlayer s={data} />}
+    </>
+  );
+}
+
+/** Visas när alla frågor i valda delprov redan besvarats nyligen. */
+function ExhaustedNote({ mode }: { mode: SessionPayload['mode'] }) {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div className="card row" role="status" style={{ marginBottom: 12, alignItems: 'flex-start' }}>
+      <div className="spacer small">
+        <b>Du har gjort alla uppgifter i de här delproven nyligen.</b>{' '}
+        {mode === 'ai_practice'
+          ? 'Skapa fler AI-uppgifter under Träna för att få nya.'
+          : 'Uppgifterna du får nu är repetition. Vill du ha nya kan du skapa AI-uppgifter under Träna, eller välja fler delprov.'}
+      </div>
+      <button className="btn ghost small" onClick={() => setOpen(false)} aria-label="Stäng">✕</button>
+    </div>
+  );
 }
 
 export default function Page() {

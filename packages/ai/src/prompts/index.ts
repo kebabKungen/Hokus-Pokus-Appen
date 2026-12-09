@@ -90,3 +90,87 @@ export const studyPlanV1: PromptTemplate<StudyPlanInput> = {
       'Gör en realistisk veckoplan med fokus där utvecklingspotentialen är störst.',
     ].join('\n'),
 };
+
+/** Delprov som AI-övningen kan skapa uppgifter i (de utan långa texter och figurer). */
+export const AI_GENERATABLE_SECTIONS = ['ORD', 'MEK', 'XYZ', 'KVA', 'NOG'] as const satisfies readonly SectionCode[];
+export type AiGeneratableSection = (typeof AI_GENERATABLE_SECTIONS)[number];
+
+const FORMAT: Record<AiGeneratableSection, string> = {
+  ORD: `Ordförståelse. Stammen är ett enda svenskt ord eller uttryck (till exempel "anspråkslös").
+Fem alternativ A–E med ett eller ett par ord vardera. Exakt ett alternativ har samma eller nästan samma betydelse.
+Lämna "statements" tom.`,
+  MEK: `Meningskomplettering. Stammen är en mening eller ett kort stycke där ett eller flera ord ersatts med "_____".
+Fyra alternativ A–D. Har stammen flera luckor anges orden i alternativet åtskilda med " – " i luckornas ordning.
+Exakt ett alternativ ger en meningsfull och språkligt korrekt text. Lämna "statements" tom.`,
+  XYZ: `Matematisk problemlösning (algebra, aritmetik, geometri, funktioner, statistik på gymnasienivå).
+Fyra alternativ A–D med exakta svar. Skriv matematik med vanliga tecken (x^2, √, π, ·, /) – ingen LaTeX.
+Lämna "statements" tom.`,
+  KVA: `Kvantitativa jämförelser. Stammen innehåller den information som gäller (eller bara "Jämför kvantitet I och kvantitet II." om ingen information behövs).
+"statements" ska vara exakt två rader: "Kvantitet I: …" och "Kvantitet II: …".
+Alternativen är alltid exakt dessa fyra:
+A: I är större än II
+B: II är större än I
+C: I är lika med II
+D: informationen är otillräcklig`,
+  NOG: `Kvantitativa resonemang (tillräcklig information). Stammen är en fråga följd av raden
+"Tillräcklig information för lösningen erhålls".
+"statements" ska vara exakt två rader som börjar med "(1) " och "(2) ".
+Alternativen är alltid exakt dessa fem:
+A: i (1) men ej i (2)
+B: i (2) men ej i (1)
+C: i (1) tillsammans med (2)
+D: i (1) och (2) var för sig
+E: ej genom de båda påståendena`,
+};
+
+export interface GenerateQuestionsInput {
+  section: AiGeneratableSection;
+  count: number;
+  difficulty?: 'easy' | 'medium' | 'hard' | null;
+  /** Början på uppgifter som redan finns, så att AI:n inte upprepar dem. */
+  avoid: string[];
+}
+
+export const generateQuestionsV1: PromptTemplate<GenerateQuestionsInput> = {
+  id: 'generate-questions',
+  version: 1,
+  system: `Du skriver nya, egna övningsuppgifter i högskoleprovets stil för en svensk student.
+Skriv aldrig av eller återge riktiga uppgifter från högskoleprovet – allt ska vara nyskrivet.
+Varje uppgift ska ha exakt ett entydigt korrekt svar. Kontrollera själv svaret noggrant innan du anger facit,
+och se till att de felaktiga alternativen är rimliga men otvetydigt fel. Skriv på korrekt svenska.`,
+  render: (i) =>
+    [
+      `Delprov: ${SECTIONS[i.section].label} (${SECTIONS[i.section].name})`,
+      `Format:\n${FORMAT[i.section]}`,
+      `Antal uppgifter: ${i.count}`,
+      i.difficulty ? `Svårighetsgrad: ${{ easy: 'lätt', medium: 'medel', hard: 'svår' }[i.difficulty]}` : 'Blanda svårighetsgrader.',
+      i.avoid.length ? `Skriv inte uppgifter som liknar dessa:\n${i.avoid.slice(0, 40).map((a) => `- ${a}`).join('\n')}` : null,
+      'Ge till varje uppgift en kort förklaring av lösningen.',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+};
+
+export interface SolveQuestionInput {
+  section: AiGeneratableSection;
+  stem: string;
+  statements: string[];
+  options: { label: string; text: string }[];
+}
+
+export const solveQuestionV1: PromptTemplate<SolveQuestionInput> = {
+  id: 'solve-question',
+  version: 1,
+  system: `Du löser en övningsuppgift i högskoleprovets stil. Lös den noggrant och oberoende.
+Ange det alternativ du anser är rätt. Om uppgiften är tvetydig, saknar korrekt alternativ
+eller har mer än ett rimligt svar ska du sätta "ambiguous" till true.`,
+  render: (i) =>
+    [
+      `Delprov: ${SECTIONS[i.section].label} (${SECTIONS[i.section].name})`,
+      `Uppgift:\n${i.stem}`,
+      i.statements.length ? `${i.section === 'KVA' ? 'Kvantiteter' : 'Påståenden'}:\n${i.statements.join('\n')}` : null,
+      `Alternativ:\n${i.options.map((o) => `${o.label}: ${o.text}`).join('\n')}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+};

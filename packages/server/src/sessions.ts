@@ -18,7 +18,7 @@ import {
   buildExamPlan,
   rawScores,
   selectDailyChallenge,
-  selectQuestions,
+  selectQuestionsDetailed,
   summarizeBySection,
   timeLimitFor,
   type ExamPassInfo,
@@ -27,7 +27,7 @@ import { localDateKey, xpForAnswer, xpForSession, type XpReason } from '@hpq/gam
 import { computeOfficialResult, createRng, isCompletePart, fnv1a, type NormTable } from '@hpq/scoring';
 import { targetedWeights, type SectionSignal } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
-import { loadAnswerKeys, loadPool, loadQuestions } from './content';
+import { loadAnswerKeys, loadOwnAiPool, loadPool, loadQuestions } from './content';
 import { latestEstimateRow, recomputeEstimate, rowSections } from './estimates';
 import {
   awardXp,
@@ -56,7 +56,7 @@ type SessionRow = {
   daily_challenge_date: string | null;
 };
 
-type StoredConfig = SessionConfig & { passes?: ExamPassInfo[] };
+type StoredConfig = SessionConfig & { passes?: ExamPassInfo[]; bankExhausted?: boolean };
 
 async function loadSessionRow(ctx: ServerContext, userId: string, id: string): Promise<SessionRow> {
   const { data, error } = await ctx.db
@@ -125,16 +125,26 @@ async function examPlan(ctx: ServerContext, examId: string) {
   return buildExamPlan(refs, passParts, DEFAULT_EXAM_FORMAT, passMinutes);
 }
 
-async function recentHistory(ctx: ServerContext, userId: string) {
-  const since = new Date(ctx.now().getTime() - 120 * DAY).toISOString();
+/** Hela svarshistoriken: urvalet behöver veta vilka frågor som aldrig setts. */
+async function answerHistory(ctx: ServerContext, userId: string) {
   return fetchAll((from, to) =>
     ctx.db
       .from('practice_answers')
       .select('question_id, answered_at, is_correct')
       .eq('user_id', userId)
-      .gte('answered_at', since)
+      .order('answered_at')
       .range(from, to),
   ).then((rows) => rows.map((r) => ({ questionId: r.question_id, answeredAt: r.answered_at, isCorrect: r.is_correct })));
+}
+
+/** Frågor där användarens senaste svar var fel. */
+function latestWrong(history: { questionId: string; answeredAt: string; isCorrect: boolean }[]): Set<string> {
+  const last = new Map<string, { answeredAt: string; isCorrect: boolean }>();
+  for (const h of history) {
+    const prev = last.get(h.questionId);
+    if (!prev || prev.answeredAt <= h.answeredAt) last.set(h.questionId, h);
+  }
+  return new Set([...last].filter(([, h]) => !h.isCorrect).map(([id]) => id));
 }
 
 async function dailyChallengeIds(ctx: ServerContext, date: string): Promise<string[]> {
@@ -167,6 +177,7 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
   let immediateFeedback = true;
   let passes: ExamPassInfo[] | undefined;
   let dailyDate: string | null = null;
+  let bankExhausted = false;
 
   switch (input.mode) {
     case 'full_exam': {
@@ -195,11 +206,22 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
     case 'challenge':
       throw new HttpError(400, 'Utmaningar mot vänner kommer i en senare version');
     default: {
-      const pool = await loadPool(ctx, sections);
-      if (pool.length === 0) throw new HttpError(400, 'Det finns inga frågor för valda delprov ännu');
-      const history = await recentHistory(ctx, userId);
+      const isAi = input.mode === 'ai_practice';
+      let pool = isAi ? await loadOwnAiPool(ctx, userId, sections) : await loadPool(ctx, sections);
+      if (pool.length === 0) {
+        throw new HttpError(
+          400,
+          isAi ? 'Du har inga AI-uppgifter i valda delprov än. Skapa några först.' : 'Det finns inga frågor för valda delprov ännu',
+        );
+      }
+      const history = await answerHistory(ctx, userId);
+      if (input.mode === 'review') {
+        const wrong = latestWrong(history);
+        pool = pool.filter((q) => wrong.has(q.id));
+        if (pool.length === 0) throw new HttpError(400, 'Du har inga felsvar att repetera i valda delprov. Bra jobbat!');
+      }
       const weights = input.mode === 'targeted' ? targetedWeights(await sectionSignals(ctx, userId)) : undefined;
-      const ids = selectQuestions({
+      const picked = selectQuestionsDetailed({
         pool,
         sections,
         count,
@@ -209,6 +231,8 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
         weights,
         difficulty: input.difficulty ?? null,
       });
+      const ids = picked.ids;
+      bankExhausted = picked.exhausted && input.mode !== 'review';
       items = ids.map((questionId, position) => ({ position, questionId }));
       if (input.mode === 'timed') {
         const secs = ids.map((id) => pool.find((p) => p.id === id)!.section);
@@ -229,6 +253,7 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
       difficulty: input.difficulty ?? null,
     }),
     passes,
+    ...(bankExhausted ? { bankExhausted } : {}),
   };
   const { data, error } = await ctx.db
     .from('practice_sessions')
@@ -267,7 +292,7 @@ export async function getSession(ctx: ServerContext, userId: string, id: string)
     .from('practice_answers')
     .select('question_id, selected_option_id')
     .eq('session_id', id);
-  const { passes, ...config } = row.config as StoredConfig;
+  const { passes, bankExhausted, ...config } = row.config as StoredConfig;
   return {
     id: row.id,
     mode: row.mode as SessionPayload['mode'],
@@ -279,6 +304,7 @@ export async function getSession(ctx: ServerContext, userId: string, id: string)
     startedAt: row.started_at,
     answered: Object.fromEntries((answers ?? []).map((a) => [a.question_id, { selectedOptionId: a.selected_option_id }])),
     passes,
+    ...(bankExhausted ? { bankExhausted } : {}),
   };
 }
 
@@ -384,6 +410,8 @@ export async function submitAnswers(ctx: ServerContext, userId: string, answers:
       isRepeat: recentSet.has(a.questionId),
       answerXpToday: xpToday.get(localDate)!,
     });
+    // AI-övning ger ingen XP: uppgifterna är inte prövade mot officiellt facit.
+    if (session.mode === 'ai_practice') award.amount = 0;
     xpToday.set(localDate, xpToday.get(localDate)! + award.amount);
     recentSet.add(a.questionId);
     existingByKey.set(`${a.sessionId}:${a.questionId}`, {
@@ -530,7 +558,7 @@ export async function finishSession(ctx: ServerContext, userId: string, id: stri
   const reason: XpReason =
     row.mode === 'full_exam' ? 'full_exam' : row.mode === 'daily_challenge' ? 'daily_challenge' : 'session_complete';
   let xpGained = await awardXp(ctx, userId, [
-    { amount: sessionXp.amount, reason, sourceType: 'session', sourceId: id, localDate },
+    { amount: row.mode === 'ai_practice' ? 0 : sessionXp.amount, reason, sourceType: 'session', sourceId: id, localDate },
   ]);
   const answerXp = ans.length
     ? await ctx.db.from('xp_transactions').select('amount').eq('user_id', userId).eq('reason', 'answer').in('source_id', ans.map((a) => a.id))

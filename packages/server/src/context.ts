@@ -1,4 +1,4 @@
-import type { AIClient } from '@hpq/ai';
+import type { AIClient, AIProvider } from '@hpq/ai';
 import type { DB } from '@hpq/database';
 
 export interface ServerContext {
@@ -14,6 +14,15 @@ export interface ServerContext {
   ai?: AIClient;
   /** Månadsbudget för AI i USD (summeras från ai_evaluations). */
   aiMonthlyBudgetUsd?: number;
+  /** Hemlighet (32 byte base64) som krypterar användarnas egna AI-nycklar. */
+  userKeySecret?: string;
+  /** Skapar en AI-leverantör med användarens egen nyckel. Saknas den kan egna nycklar inte användas. */
+  userAiProvider?: (apiKey: string) => UserAiProvider;
+}
+
+export interface UserAiProvider extends AIProvider {
+  /** Kontrollerar att nyckeln godtas utan att kosta tokens. */
+  verifyKey(): Promise<void>;
 }
 
 /** Exakt adress, eller hel domän om posten börjar med "@" (t.ex. "@example.com"). */

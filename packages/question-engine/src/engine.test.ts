@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HP2011 } from '@hpq/types';
 import { gradeAnswer } from './grading';
-import { allocate, selectDailyChallenge, selectQuestions, type PoolItem } from './selection';
+import { allocate, selectDailyChallenge, selectQuestions, selectQuestionsDetailed, type PoolItem } from './selection';
 import { buildExamPlan, rawScores, timeLimitFor } from './exam';
 import { summarizeBySection } from './summary';
 
@@ -76,6 +76,42 @@ describe('urval', () => {
     const history = pool.map((q) => ({ questionId: q.id, answeredAt: '2026-11-30T00:00:00Z', isCorrect: true }));
     const ids = selectQuestions({ pool, sections: ['ORD'], count: 3, history, now, rng: rng() });
     expect(ids).toHaveLength(3);
+  });
+
+  it('bland nyligen sedda väljs den som sågs längst bort först', () => {
+    const history = Array.from({ length: 10 }, (_, i) => ({
+      questionId: `ord${i}`,
+      answeredAt: new Date(now.getTime() - (i + 1) * 3600000).toISOString(),
+      isCorrect: true,
+    }));
+    const r = selectQuestionsDetailed({ pool, sections: ['ORD'], count: 3, history, now, rng: rng() });
+    expect(r.ids.sort()).toEqual(['ord7', 'ord8', 'ord9']);
+    expect(r.exhausted).toBe(true);
+  });
+
+  it('markerar inte banken som slut när det finns osedda frågor', () => {
+    const history = [{ questionId: 'ord0', answeredAt: '2026-11-30T00:00:00Z', isCorrect: true }];
+    expect(selectQuestionsDetailed({ pool, sections: ['ORD'], count: 3, history, now, rng: rng() }).exhausted).toBe(false);
+  });
+
+  it('fyller upp underskott från andra valda delprov', () => {
+    const small: PoolItem[] = [
+      { id: 'xyz0', section: 'XYZ' },
+      ...Array.from({ length: 10 }, (_, i) => ({ id: `kva${i}`, section: 'KVA' as const })),
+    ];
+    const ids = selectQuestions({ pool: small, sections: ['XYZ', 'KVA'], count: 8, history: [], now, rng: rng() });
+    expect(ids).toHaveLength(8);
+    expect(ids).toContain('xyz0');
+    expect(new Set(ids).size).toBe(8);
+  });
+
+  it('faller tillbaka på alla svårighetsgrader när vald grad saknas', () => {
+    const graded: PoolItem[] = [
+      { id: 'a', section: 'ORD', difficulty: 'easy' },
+      { id: 'b', section: 'ORD', difficulty: 'easy' },
+    ];
+    expect(selectQuestions({ pool: graded, sections: ['ORD'], count: 2, history: [], now, rng: rng(), difficulty: 'hard' })).toHaveLength(2);
+    expect(selectQuestions({ pool: graded, sections: ['ORD'], count: 1, history: [], now, rng: rng(), difficulty: 'easy' })).toHaveLength(1);
   });
 
   it('daglig utmaning är deterministisk per datum', () => {

@@ -41,3 +41,34 @@ export const studyPlanSchema = z.object({
   rationale: z.string().max(800),
 });
 export type StudyPlan = z.infer<typeof studyPlanSchema>;
+
+const LABELS = ['A', 'B', 'C', 'D', 'E'] as const;
+
+/**
+ * En AI-genererad övningsuppgift. Facit skrivs av AI:n och kontrolleras genom att
+ * uppgiften löses en gång till utan facit (se QuestionGenerationService).
+ */
+export const generatedQuestionSchema = z.object({
+  stem: z.string().min(1).max(1200),
+  /** KVA: ["Kvantitet I: …", "Kvantitet II: …"]. NOG: ["(1) …", "(2) …"]. Annars tom. */
+  statements: z.array(z.string().min(1).max(400)).max(2),
+  options: z.array(z.object({ label: z.enum(LABELS), text: z.string().min(1).max(300) })).min(4).max(5),
+  correctOptionLabel: z.enum(LABELS),
+  explanation: z.string().min(1).max(1200),
+  difficulty: z.enum(['easy', 'medium', 'hard']),
+});
+export type GeneratedQuestion = z.infer<typeof generatedQuestionSchema>;
+
+export const generatedBatchSchema = z.object({
+  questions: z.array(generatedQuestionSchema).min(1).max(5),
+});
+export type GeneratedBatch = z.infer<typeof generatedBatchSchema>;
+
+/** Blind lösning: AI:n löser uppgiften utan att se facit. */
+export const blindSolutionSchema = z.object({
+  reasoning: z.string().max(2000),
+  answerLabel: z.enum(LABELS),
+  /** Sant om uppgiften är tvetydig eller har fler än ett rimligt svar. */
+  ambiguous: z.boolean(),
+});
+export type BlindSolution = z.infer<typeof blindSolutionSchema>;
