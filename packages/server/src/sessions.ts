@@ -115,10 +115,14 @@ async function examPlan(ctx: ServerContext, examId: string) {
     .filter((q) => allowed.has(q.id) && q.pass !== null && q.number !== null)
     .map((q) => ({ id: q.id, section: q.section as SectionCode, pass: q.pass!, number: q.number! }));
   if (refs.length === 0) throw new HttpError(400, 'Provet saknar frågor som får visas');
-  const { data: secs } = await ctx.db.from('exam_sections').select('pass, part').eq('exam_id', examId);
+  const { data: secs } = await ctx.db.from('exam_sections').select('pass, part, minutes').eq('exam_id', examId);
   const passParts: Record<number, Part> = {};
-  for (const s of secs ?? []) passParts[s.pass] = s.part as Part;
-  return buildExamPlan(refs, passParts, DEFAULT_EXAM_FORMAT);
+  const passMinutes: Record<number, number> = {};
+  for (const s of secs ?? []) {
+    passParts[s.pass] = s.part as Part;
+    passMinutes[s.pass] = s.minutes;
+  }
+  return buildExamPlan(refs, passParts, DEFAULT_EXAM_FORMAT, passMinutes);
 }
 
 async function recentHistory(ctx: ServerContext, userId: string) {

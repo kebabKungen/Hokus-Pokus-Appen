@@ -44,7 +44,18 @@ export default function Result() {
               <T size="sm">Verbal {formatHp(r.official.normedVerbal)} · Kvantitativ {formatHp(r.official.normedQuant)}</T>
             </>
           ) : (
-            <T size="sm">Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng kräver hela provet (prov utan ELF normeras inte) och dess normeringstabell.</T>
+            <>
+              {(['verbal', 'quant'] as const).map((part) => {
+                const normed = part === 'verbal' ? r.official!.normedVerbal : r.official!.normedQuant;
+                const raw = part === 'verbal' ? r.official!.rawVerbal : r.official!.rawQuant;
+                return (
+                  <T key={part} size="sm">
+                    {part === 'verbal' ? 'Verbal del' : 'Kvantitativ del'}: {normed !== null ? `${formatHp(normed)} normerat (${raw} rätt)` : `${raw} rätt – normeras inte`}
+                  </T>
+                );
+              })}
+              <T size="xs" muted>En del normeras bara när alla dess uppgifter finns med. ELF publiceras inte av UHR, så verbal del normeras inte och ingen total räknas fram.</T>
+            </>
           )}
         </Card>
       )}

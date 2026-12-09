@@ -24,7 +24,14 @@ function Media({ m }: { m: QuestionMedia }) {
   }
   if (!m.path) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <div className="media"><img src={m.path} alt={m.alt} width={m.width} height={m.height} loading="lazy" /></div>;
+  // Länka till originalet så att täta tabeller och diagram kan zoomas på mobil.
+  return (
+    <div className="media">
+      <a href={m.path} target="_blank" rel="noopener noreferrer" title="Öppna bilden i full storlek">
+        <img src={m.path} alt={m.alt} width={m.width} height={m.height} loading="lazy" />
+      </a>
+    </div>
+  );
 }
 
 /** Enkel markdown: stycken, **fet** och *kursiv*. */

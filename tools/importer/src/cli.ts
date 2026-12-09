@@ -8,6 +8,9 @@ import { validateDocument } from './validate';
 import { prepareDocument, toSql } from './prepare';
 import { cropFigure, parseBox, renderPageWithGrid } from './figures';
 import { draftFromParsed, extractPdfText, parseAnswerKey, parseNormTable, parseQuestions } from './pdf';
+import { contactSheet, cropQuestions } from './questions';
+import { parseVerbal, readLines } from './verbal';
+import { buildUhrExam, type UhrExamOptions } from './uhr';
 
 const HELP = `HP Quest – importverktyg
 
@@ -24,8 +27,31 @@ Användning:
                                               Rendera en sida med rutnät (procent) för att hitta figurer
   pnpm run import pdf-crop <fil.pdf> --page N --box x,y,b,h --out figur.png [--dpi 200] [--no-trim]
                                               Beskär en figur (rutan i procent av sidan, origo uppe till vänster)
+  pnpm run import pdf-questions <fil.pdf> --out mapp [--dpi 200]
+                                              Beskär varje uppgift i ett kvantitativt provpass till en bild,
+                                              DTK-sidor som figurer, plus kontaktark.png för granskning
+  pnpm run import pdf-verbal <fil.pdf>            Tolka ett verbalt provpass (ORD, LÄS, MEK) till text för granskning
+  pnpm run import uhr-exam <config.json> --out prov.json
+                                              Bygg ett helt prov från studera.nu (provhäften, facit, normering)
 
 Provmaterial får aldrig läggas i Git – använd mappen content/ (ignoreras).`;
+
+const CONTENT_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+};
+
+/** Rätt MIME-typ vid uppladdning – annars sparas filen som text/plain och visas inte som bild. */
+export function contentTypeFor(path: string): string {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  const type = CONTENT_TYPES[ext];
+  if (!type) throw new Error(`Okänd bildtyp för ${path} (tillåtna: ${Object.keys(CONTENT_TYPES).join(', ')})`);
+  return type;
+}
 
 function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -97,7 +123,9 @@ async function main() {
         if (!m.path || m.path.startsWith('http')) continue;
         const body = await readFile(join(mediaDir, m.path));
         const target = `${prepared.exam?.code ?? 'loose'}/${m.path}`;
-        const { error } = await supabase.storage.from('question-media').upload(target, body, { upsert: true });
+        const { error } = await supabase.storage
+          .from('question-media')
+          .upload(target, body, { upsert: true, contentType: contentTypeFor(m.path) });
         if (error) throw new Error(`Uppladdning misslyckades för ${m.path}: ${error.message}`);
         m.path = target;
       }
@@ -152,6 +180,46 @@ async function main() {
         trim: !args.includes('--no-trim'),
       });
       console.log(`Sparade ${out} (${size.width}×${size.height} px). Lägg in den i "media" med en beskrivande alt-text.`);
+      break;
+    }
+    case 'pdf-questions': {
+      const out = arg(args, '--out');
+      if (!args[0] || !out) throw new Error('Ange PDF och --out');
+      const m = await cropQuestions(args[0], out, { dpi: Number(arg(args, '--dpi') ?? '200'), figureSection: /DTK/ });
+      await contactSheet(out, m);
+      console.log(`${m.questions.length} uppgifter och ${m.figures.length} figurer i ${out}. Granska kontaktark.png.`);
+      break;
+    }
+    case 'pdf-verbal': {
+      if (!args[0]) throw new Error('Ange PDF');
+      const r = parseVerbal(await readLines(args[0]));
+      for (const p of r.passages) console.log(`\n## ${p.key}: ${p.title} (uppgift ${p.questions.join(', ')})\n\n${p.body}`);
+      for (const q of r.questions) {
+        console.log(`\n${q.number}. [${q.section}${q.passageKey ? ` ${q.passageKey}` : ''}] ${q.stem}`);
+        for (const o of q.options) console.log(`   ${o.label}  ${o.text}`);
+      }
+      console.log(`\n## Granska\n${r.review.join('\n')}`);
+      break;
+    }
+    case 'uhr-exam': {
+      const out = arg(args, '--out');
+      if (!args[0] || !out) throw new Error('Ange konfigurationsfil och --out');
+      const config = JSON.parse(await readFile(args[0], 'utf8')) as UhrExamOptions;
+      const base = dirname(resolve(args[0]));
+      const abs = (f: string) => resolve(base, f);
+      const { doc, review } = await buildUhrExam({
+        ...config,
+        dir: abs(config.dir ?? '.'),
+        passes: config.passes.map((p) => ({ ...p, pdf: abs(p.pdf) })),
+        facitPdf: abs(config.facitPdf),
+        normVerbalPdf: abs(config.normVerbalPdf),
+        normQuantPdf: abs(config.normQuantPdf),
+      });
+      await writeFile(out, `${JSON.stringify(doc, null, 2)}\n`);
+      const { report } = validateDocument(doc);
+      printReport(out, report);
+      console.log(`\nGranska (${review.length}):\n${review.join('\n')}`);
+      if (!report.ok) process.exit(1);
       break;
     }
     default:

@@ -101,6 +101,18 @@ describe('helt prov', () => {
     expect(plan.passes).toHaveLength(2);
     expect(plan.timeLimitSec).toBe(2 * 55 * 60);
   });
+  it('använder provets egen provpasstid (verbalt pass utan ELF)', () => {
+    const qs = [
+      { id: 'a', section: 'ORD' as const, pass: 2, number: 1 },
+      { id: 'b', section: 'XYZ' as const, pass: 3, number: 1 },
+    ];
+    const plan = buildExamPlan(qs, { 2: 'verbal', 3: 'quant' }, HP2011, { 2: 33 });
+    expect(plan.passes).toEqual([
+      { pass: 2, part: 'verbal', minutes: 33 },
+      { pass: 3, part: 'quant', minutes: 55 },
+    ]);
+    expect(plan.timeLimitSec).toBe((33 + 55) * 60);
+  });
   it('råpoäng per del och tidsgräns för träning', () => {
     expect(rawScores([
       { section: 'ORD', isCorrect: true },

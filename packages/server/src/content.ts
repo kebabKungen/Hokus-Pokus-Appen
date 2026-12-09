@@ -47,12 +47,25 @@ export async function loadPool(ctx: ServerContext, sections?: SectionCode[]): Pr
     }));
 }
 
-async function signMedia(ctx: ServerContext, media: QuestionMedia[]): Promise<QuestionMedia[]> {
-  const paths = media.filter((m) => m.path && !m.path.startsWith('http')).map((m) => m.path!);
-  if (paths.length === 0) return media;
-  const { data } = await ctx.db.storage.from('question-media').createSignedUrls(paths, 60 * 60 * 6);
-  const map = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
-  return media.map((m) => (m.path && map.get(m.path) ? { ...m, path: map.get(m.path)! } : m));
+/**
+ * Signerar alla lagrade mediafiler i ett svep (i omgångar om 100) i stället
+ * för ett anrop per fråga – ett helt prov har annars ~90 anrop i följd.
+ */
+async function signAll(ctx: ServerContext, lists: QuestionMedia[][]): Promise<QuestionMedia[][]> {
+  const paths = [...new Set(lists.flat().filter((m) => m.path && !m.path.startsWith('http')).map((m) => m.path!))];
+  if (paths.length === 0) return lists;
+  const map = new Map<string, string>();
+  const chunks: string[][] = [];
+  for (let i = 0; i < paths.length; i += 100) chunks.push(paths.slice(i, i + 100));
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await ctx.db.storage.from('question-media').createSignedUrls(chunk, 60 * 60 * 6);
+      // Ett lagringsfel ska inte stoppa passet; bilden visas då inte.
+      if (error) console.error('Kunde inte signera media:', error.message);
+      for (const d of data ?? []) if (d.path && d.signedUrl) map.set(d.path, d.signedUrl);
+    }),
+  );
+  return lists.map((media) => media.map((m) => (m.path && map.get(m.path) ? { ...m, path: map.get(m.path)! } : m)));
 }
 
 type MediaRow = {
@@ -120,7 +133,7 @@ export async function loadQuestions(
       options: [...r.question_options]
         .sort((a, b) => a.position - b.position)
         .map((o) => ({ id: o.id, label: o.label as 'A', text: o.text })),
-      media: await signMedia(ctx, mapMedia(r.question_media)),
+      media: mapMedia(r.question_media),
       difficulty: r.difficulty as Question['difficulty'],
       sourceNote: r.provenance === 'TEST' ? 'Testdata – inte en fråga från högskoleprovet' : r.source_note,
     });
@@ -133,16 +146,17 @@ export async function loadQuestions(
       .select('id, title, body, source_note, question_media(id, kind, storage_path, table_data, alt, width, height, position)')
       .in('id', passageIds);
     if (error) throw new HttpError(500, error.message);
-    passages = await Promise.all(
-      (data ?? []).map(async (p) => ({
-        id: p.id,
-        title: p.title ?? undefined,
-        body: p.body,
-        sourceNote: p.source_note ?? undefined,
-        media: await signMedia(ctx, mapMedia(p.question_media as unknown as MediaRow[])),
-      })),
-    );
+    passages = (data ?? []).map((p) => ({
+      id: p.id,
+      title: p.title ?? undefined,
+      body: p.body,
+      sourceNote: p.source_note ?? undefined,
+      media: mapMedia(p.question_media as unknown as MediaRow[]),
+    }));
   }
+  const signed = await signAll(ctx, [...questions.map((q) => q.media), ...passages.map((p) => p.media)]);
+  questions.forEach((q, i) => (q.media = signed[i]!));
+  passages.forEach((p, i) => (p.media = signed[questions.length + i]!));
   return { questions, passages };
 }
 

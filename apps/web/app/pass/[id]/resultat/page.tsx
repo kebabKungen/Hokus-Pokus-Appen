@@ -60,9 +60,22 @@ function Result() {
               <p className="xs muted">Normerat med provets officiella normeringstabell.</p>
             </>
           ) : (
-            <p className="small">
-              Råpoäng: verbal {r.official.rawVerbal}, kvantitativ {r.official.rawQuant}. Normerad poäng visas bara när hela provet finns med och dess officiella normeringstabell är importerad. Prov utan ELF (engelska texterna publiceras inte) normeras därför inte.
-            </p>
+            <>
+              {/* Delar som är kompletta normeras var för sig, t.ex. kvantitativ del när ELF saknas. */}
+              {(['verbal', 'quant'] as const).map((part) => {
+                const normed = part === 'verbal' ? r.official!.normedVerbal : r.official!.normedQuant;
+                const raw = part === 'verbal' ? r.official!.rawVerbal : r.official!.rawQuant;
+                return (
+                  <div key={part} className="small">
+                    <span className="bold">{part === 'verbal' ? 'Verbal del' : 'Kvantitativ del'}:</span>{' '}
+                    {normed !== null ? `${formatHp(normed)} normerat (${raw} rätt)` : `${raw} rätt – normeras inte`}
+                  </div>
+                );
+              })}
+              <p className="xs muted">
+                En del normeras med provets officiella tabell bara när alla dess uppgifter finns med. ELF (engelska texterna) publiceras inte av UHR, så den verbala delen normeras inte och någon total poäng räknas inte fram.
+              </p>
+            </>
           )}
         </div>
       )}

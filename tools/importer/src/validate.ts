@@ -45,7 +45,9 @@ export function validateDocument(input: unknown): { doc: ImportDocument | null; 
     const expectedLabels = ['A', 'B', 'C', 'D', 'E'].slice(0, q.options.length);
     if (labels.join('') !== expectedLabels.join('')) errors.push(`${where}: alternativen ska vara ${expectedLabels.join(', ')} i ordning`);
     if (q.passageKey && !passageKeys.has(q.passageKey)) errors.push(`${where}: okänd passage ${q.passageKey}`);
-    if ((q.section === 'NOG' || q.section === 'KVA') && (!q.statements || q.statements.length !== 2)) {
+    // Uppgifter som återges som bild ur provhäftet har påståendena i bilden.
+    const asImage = q.media?.some((m) => m.kind === 'image');
+    if ((q.section === 'NOG' || q.section === 'KVA') && !asImage && (!q.statements || q.statements.length !== 2)) {
       warnings.push(`${where}: ${q.section} brukar ha två påståenden/kvantiteter`);
     }
     if (doc.exam) {

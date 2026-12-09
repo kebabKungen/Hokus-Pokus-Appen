@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SECTIONS, type Passage, type Question, type QuestionMedia } from '@hpq/types';
 import { radii, spacing } from '@hpq/ui';
 import { Card, Pill, Row, SectionPill, T } from './components';
@@ -31,7 +31,13 @@ function Media({ m }: { m: QuestionMedia }) {
   }
   if (!m.path) return null;
   const ratio = m.width && m.height ? m.width / m.height : 1.4;
-  return <Image source={{ uri: m.path }} accessibilityLabel={m.alt} style={{ width: '100%', aspectRatio: ratio, borderRadius: 8, backgroundColor: '#fff' }} resizeMode="contain" />;
+  // Tryck för att öppna bilden i full storlek (zoombar) – täta DTK-tabeller blir annars svårlästa.
+  const uri = m.path;
+  return (
+    <Pressable onPress={() => void Linking.openURL(uri)} accessibilityRole="imagebutton" accessibilityLabel={m.alt} accessibilityHint="Öppnar bilden i full storlek">
+      <Image source={{ uri }} style={{ width: '100%', maxWidth: m.width, aspectRatio: ratio, borderRadius: 8, backgroundColor: '#fff' }} resizeMode="contain" />
+    </Pressable>
+  );
 }
 
 /** Enkel markdown: **fet** och *kursiv*. */

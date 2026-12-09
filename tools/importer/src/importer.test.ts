@@ -81,5 +81,11 @@ D slapp`;
       { rawMin: 22, rawMax: 22, normed: 0.05 },
       { rawMin: 23, rawMax: 24, normed: 0.1 },
     ]);
+    // UHR:s format från 2026: en decimal och kolumner med antal och andelar efter poängen
+    expect(parseNormTable('Antal rätta svar\n0 - 17 0.0 1601 2.0 2.0\n18 - 19 0.1 1485 1.9 3.9\n76 - 80 2.0 959 1.2 100.0\n78 397 100.0')).toEqual([
+      { rawMin: 0, rawMax: 17, normed: 0 },
+      { rawMin: 18, rawMax: 19, normed: 0.1 },
+      { rawMin: 76, rawMax: 80, normed: 2 },
+    ]);
   });
 });

@@ -57,7 +57,8 @@ async function renderPage(pdfPath: string, page: number, dpi: number): Promise<B
   try {
     const prefix = join(dir, 'p');
     try {
-      await run('pdftoppm', ['-f', String(page), '-l', String(page), '-r', String(dpi), '-png', '-singlefile', pdfPath, prefix]);
+      // -cropbox: samma yta som pdfjs mäter (utfall och skärmärken utanför tas bort).
+      await run('pdftoppm', ['-cropbox', '-f', String(page), '-l', String(page), '-r', String(dpi), '-png', '-singlefile', pdfPath, prefix]);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new Error('pdftoppm saknas. Installera poppler-utils (Linux: apt install poppler-utils, macOS: brew install poppler).');

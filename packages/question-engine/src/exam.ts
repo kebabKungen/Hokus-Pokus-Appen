@@ -31,6 +31,8 @@ export function buildExamPlan(
   questions: ExamQuestionRef[],
   passParts: Record<number, Part>,
   format: ExamFormat,
+  /** Provpassets tid enligt provet (t.ex. kortare när ELF saknas); annars formatets. */
+  passMinutes: Record<number, number> = {},
 ): ExamPlan {
   const passes = [...new Set(questions.map((q) => q.pass))].sort((a, b) => a - b);
   const items: SessionItem[] = [];
@@ -39,7 +41,7 @@ export function buildExamPlan(
   for (const pass of passes) {
     const qs = questions.filter((q) => q.pass === pass).sort((a, b) => a.number - b.number);
     const part = passParts[pass] ?? (sectionPart(qs[0]!.section));
-    const minutes = format.passes.find((p) => p.part === part)?.minutes ?? 55;
+    const minutes = passMinutes[pass] ?? format.passes.find((p) => p.part === part)?.minutes ?? 55;
     info.push({ pass, part, minutes });
     for (const q of qs) items.push({ position: pos++, questionId: q.id, pass });
   }

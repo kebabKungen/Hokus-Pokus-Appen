@@ -14,11 +14,37 @@ Kör kommandona från repots rot:
 | `pnpm run import norms normering.pdf` | Tolkar en normeringstabell till JSON |
 | `pnpm run import pdf-page fil.pdf --page 7 --out sida7.png` | Renderar en sida med rutnät i procent, för att hitta figurer |
 | `pnpm run import pdf-crop fil.pdf --page 7 --box 10,35,80,30 --out media/xyz-12.png` | Beskär en figur till PNG. Rutan är `x,y,bredd,höjd` i procent av sidan, räknat från övre vänstra hörnet. Vita kanter trimmas bort (`--no-trim` stänger av). |
+| `pnpm run import pdf-questions provpass.pdf --out mapp [--dpi 200]` | Beskär varje kvantitativ uppgift (och DTK-figurer) till PNG och gör `kontaktark.png` att granska |
+| `pnpm run import pdf-verbal provpass.pdf` | Tolkar ett verbalt provpass (ORD, LÄS, MEK) till text, med avstavningar som behöver granskas |
+| `pnpm run import uhr-exam content/<prov>/exam.config.json --out content/<prov>/exam.json` | Bygger ett helt provtillfälle från UHR:s PDF:er (provpass, facit, normering) och validerar det |
 | `pnpm run import validate prov.json` | Validerar ett importdokument och skriver en rapport |
 | `pnpm run import import prov.json [--media mapp]` | Importerar till databasen. Kräver `SUPABASE_URL` och `SUPABASE_SERVICE_ROLE_KEY`. |
 | `pnpm run import sql prov.json --out fil.sql` | Skriver SQL i stället, till exempel för SQL Editor |
 
-## Arbetsgång för ett provtillfälle
+## Snabbväg: helt provtillfälle från studera.nu
+Från och med UHR:s nya format (2026) kan ett provtillfälle byggas automatiskt:
+
+1. Ladda ner provpassen, facit och normeringstabellerna till `content/hp-2026-04-18/`.
+2. Skriv `exam.config.json` i samma mapp. Sökvägarna är relativa till filen.
+   ```json
+   {
+     "dir": ".", "code": "HP-2026-04-18", "label": "Högskoleprovet 18 april 2026",
+     "year": 2026, "term": "var", "examDate": "2026-04-18",
+     "url": "https://www.studera.nu/hogskoleprov/fpn/", "retrievedAt": "2026-12-09",
+     "passes": [
+       { "pass": 2, "part": "verbal", "pdf": "provpass-2-verb-utan-elf.pdf" },
+       { "pass": 3, "part": "quant", "pdf": "provpass-3-kvant.pdf" }
+     ],
+     "facitPdf": "facit.pdf", "normVerbalPdf": "norm_verb.pdf", "normQuantPdf": "norm_kvant.pdf"
+   }
+   ```
+3. Kör `uhr-exam`. Kvantitativa uppgifter blir bilder med standardalternativ (KVA/NOG) eller utlästa alternativ (DTK där det är säkert). Verbala uppgifter blir text. Facit läses från facit-PDF:en.
+4. Granska listan som skrivs ut (avstavningar, avvikelser) och kontaktarken i `pp<N>/`.
+5. Kör `import exam.json --media content/hp-2026-04-18`.
+
+Begränsningar: UHR publicerar verbala pass utan ELF. Då förkortas passets tid i motsvarande grad, och den verbala delen normeras inte eftersom den är ofullständig.
+
+## Arbetsgång för ett provtillfälle (manuellt)
 1. Ladda ner provhäftena (provpass), facit och normeringstabellen från studera.nu till `content/2024-host/`.
 2. Kör `pdf-draft` för varje delprov. Ange provpass och delprov.
 3. **Granska varje fråga mot originalet:** stam, alternativ och facit. Rätta radbrytningar och specialtecken (bråk, potenser, rottecken).
