@@ -1,0 +1,46 @@
+'use client';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+import { useAuth } from '@/lib/auth';
+import { Loading } from './ui';
+
+const NAV = [
+  { href: '/hem', icon: '🏠', label: 'Hem' },
+  { href: '/traning', icon: '🎯', label: 'Träna' },
+  { href: '/statistik', icon: '📈', label: 'Statistik' },
+  { href: '/progression', icon: '🏆', label: 'Framsteg' },
+  { href: '/profil', icon: '🧙', label: 'Profil' },
+];
+
+/** Skyddad vy: kräver inloggning och visar bottennavigering. */
+export function AppShell({ children, nav = true, wide = false }: { children: ReactNode; nav?: boolean; wide?: boolean }) {
+  const { session, loading } = useAuth();
+  const router = useRouter();
+  const path = usePathname();
+  useEffect(() => {
+    if (!loading && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);
+  }, [loading, session, router, path]);
+  if (loading || !session) {
+    return (
+      <main className="shell">
+        <Loading />
+      </main>
+    );
+  }
+  return (
+    <>
+      <main className={`shell ${wide ? 'wide' : ''}`}>{children}</main>
+      {nav && (
+        <nav className="nav" aria-label="Huvudmeny">
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} className={path.startsWith(n.href) ? 'active' : ''} aria-current={path.startsWith(n.href) ? 'page' : undefined}>
+              <span className="icon" aria-hidden="true">{n.icon}</span>
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+}

@@ -52,7 +52,7 @@ export interface DashboardData {
   progressToTarget: number;
   dailyGoal: DailyGoalState;
   weeklyGoal: WeeklyGoalState;
-  streak: StreakState;
+  streak: StreakState & { freezesAvailable: number };
   level: LevelInfo & { title: string };
   recommendation: Recommendation | null;
   week: { days: DayActivity[]; answers: number; correct: number; timeSec: number; xp: number };

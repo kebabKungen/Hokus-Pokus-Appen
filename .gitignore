@@ -25,3 +25,7 @@ supabase/.temp/
 content/*
 !content/README.md
 *.pdf
+
+# Next.js
+apps/web/next-env.d.ts
+*.tsbuildinfo

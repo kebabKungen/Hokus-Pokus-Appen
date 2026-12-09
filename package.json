@@ -2,7 +2,9 @@
   "name": "hp-quest",
   "private": true,
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
@@ -16,7 +18,8 @@
     "db:reset": "supabase db reset",
     "db:test": "pnpm --filter @hpq/db-tests test",
     "db:types": "supabase gen types typescript --local > packages/database/src/generated.ts",
-    "import": "pnpm --filter @hpq/importer start"
+    "import": "pnpm --filter @hpq/importer start",
+    "icons": "tsx tools/scripts/gen-icons.mts"
   },
   "devDependencies": {
     "supabase": "^3.5.0",

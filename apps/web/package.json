@@ -1,0 +1,33 @@
+{
+  "name": "@hpq/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hpq/brand": "workspace:*",
+    "@hpq/core": "workspace:*",
+    "@hpq/database": "workspace:*",
+    "@hpq/gamification": "workspace:*",
+    "@hpq/question-engine": "workspace:*",
+    "@hpq/scoring": "workspace:*",
+    "@hpq/server": "workspace:*",
+    "@hpq/types": "workspace:*",
+    "@hpq/ui": "workspace:*",
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~6.0.3"
+  }
+}
