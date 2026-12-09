@@ -12,6 +12,8 @@ Kör kommandona från repots rot:
 | `pnpm run import pdf-text fil.pdf` | Skriver ut PDF:ens text sida för sida, för att se hur den ser ut |
 | `pnpm run import pdf-draft fil.pdf --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]` | Gör ett **utkast** av frågorna i ett delprov |
 | `pnpm run import norms normering.pdf` | Tolkar en normeringstabell till JSON |
+| `pnpm run import pdf-page fil.pdf --page 7 --out sida7.png` | Renderar en sida med rutnät i procent, för att hitta figurer |
+| `pnpm run import pdf-crop fil.pdf --page 7 --box 10,35,80,30 --out media/xyz-12.png` | Beskär en figur till PNG. Rutan är `x,y,bredd,höjd` i procent av sidan, räknat från övre vänstra hörnet. Vita kanter trimmas bort (`--no-trim` stänger av). |
 | `pnpm run import validate prov.json` | Validerar ett importdokument och skriver en rapport |
 | `pnpm run import import prov.json [--media mapp]` | Importerar till databasen. Kräver `SUPABASE_URL` och `SUPABASE_SERVICE_ROLE_KEY`. |
 | `pnpm run import sql prov.json --out fil.sql` | Skriver SQL i stället, till exempel för SQL Editor |
@@ -21,7 +23,7 @@ Kör kommandona från repots rot:
 2. Kör `pdf-draft` för varje delprov. Ange provpass och delprov.
 3. **Granska varje fråga mot originalet:** stam, alternativ och facit. Rätta radbrytningar och specialtecken (bråk, potenser, rottecken).
 4. Passager (LÄS, ELF, DTK) läggs i `passages` och kopplas med `passageKey`.
-5. Figurer, diagram och kartor beskärs till PNG och läggs i en mediamapp. De refereras med relativ sökväg i `media`, med en **beskrivande `alt`-text**. Enkla tabeller skrivs hellre som `table` (strukturerad data), vilket ger bättre tillgänglighet.
+5. Figurer, diagram och kartor beskärs till PNG med `pdf-page` och `pdf-crop` och läggs i en mediamapp. Beskärningen kräver `pdftoppm` (paketet poppler-utils). De refereras med relativ sökväg i `media`, med en **beskrivande `alt`-text**. Enkla tabeller skrivs hellre som `table` (strukturerad data), vilket ger bättre tillgänglighet.
 6. Sätt ihop allt till en fil enligt exemplet nedan. Normtabellen läggs i `norms`.
 7. Kör `validate`, sedan `import`.
 

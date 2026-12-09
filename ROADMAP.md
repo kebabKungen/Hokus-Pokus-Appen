@@ -13,15 +13,16 @@
   - resultat med genomgång
   - statistik, framsteg och profil
 - Offline-kö för svar.
-- Importverktyg: JSON-format, validering, PDF-utkast och normtabeller.
+- Importverktyg: JSON-format, validering, PDF-utkast, normtabeller och figurbeskärning.
+- AI-förklaringar i genomgången (slås på med `ANTHROPIC_API_KEY`).
+- Låsning till egna konton (`ALLOWED_EMAILS`), provinnehåll bara via servern.
 
 ## Härnäst
 1. **Importera riktiga prov** (du, lokalt). Normtabellerna gör estimatet betydligt säkrare.
-2. **Bildbeskärning i importen** för DTK och figurer i XYZ och NOG. I dag läggs bilder in manuellt.
-3. **Påminnelser.** Lokala notiser på Android (`expo-notifications`) styrda av `reminderTime`.
-4. **Kalibreringsjobb.** Schemalagd körning av `calibration.ts` som uppdaterar `item_statistics`.
-5. **Repetition av fel.** Ett läge som prioriterar frågor du svarat fel på, med spaced repetition.
-6. **AI-förklaringar** (fas 3, se AI_INTEGRATION.md).
+2. **Påminnelser.** Lokala notiser på Android (`expo-notifications`) styrda av `reminderTime`.
+3. **Kalibreringsjobb.** Schemalagd körning av `calibration.ts` som uppdaterar `item_statistics`.
+4. **Repetition av fel.** Ett läge som prioriterar frågor du svarat fel på, med spaced repetition.
+5. **Fler AI-funktioner:** felanalys och studieplan (`AnalysisService` finns, inte inkopplad).
 
 ## Senare
 - **Fas 2, socialt:** vänner, topplistor och utmaningar. Schemat finns redan.

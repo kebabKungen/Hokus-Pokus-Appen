@@ -14,6 +14,7 @@
     "@hpq/types": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

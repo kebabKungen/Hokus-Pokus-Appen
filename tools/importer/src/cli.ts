@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { isSectionCode, SECTIONS } from '@hpq/types';
 import { validateDocument } from './validate';
 import { prepareDocument, toSql } from './prepare';
+import { cropFigure, parseBox, renderPageWithGrid } from './figures';
 import { draftFromParsed, extractPdfText, parseAnswerKey, parseNormTable, parseQuestions } from './pdf';
 
 const HELP = `HP Quest – importverktyg
@@ -19,6 +20,10 @@ Användning:
   pnpm run import pdf-draft <fil.pdf> --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]
                                               Gör ett UTKAST av frågor ur en PDF (kräver granskning)
   pnpm run import norms <fil.pdf|txt>             Tolka en normeringstabell till JSON
+  pnpm run import pdf-page <fil.pdf> --page N --out sida.png [--dpi 100]
+                                              Rendera en sida med rutnät (procent) för att hitta figurer
+  pnpm run import pdf-crop <fil.pdf> --page N --box x,y,b,h --out figur.png [--dpi 200] [--no-trim]
+                                              Beskär en figur (rutan i procent av sidan, origo uppe till vänster)
 
 Provmaterial får aldrig läggas i Git – använd mappen content/ (ignoreras).`;
 
@@ -128,6 +133,25 @@ async function main() {
       const f = args[0]!;
       const text = f.endsWith('.pdf') ? (await extractPdfText(f)).join('\n') : await readFile(f, 'utf8');
       console.log(JSON.stringify(parseNormTable(text), null, 2));
+      break;
+    }
+    case 'pdf-page': {
+      const out = arg(args, '--out');
+      if (!args[0] || !out) throw new Error('Ange PDF, --page och --out');
+      await renderPageWithGrid(args[0], Number(arg(args, '--page')), out, Number(arg(args, '--dpi') ?? '100'));
+      console.log(`Sparade ${out}. Läs av rutan i procent (röda linjer var 10:e, ljusa var 5:e).`);
+      break;
+    }
+    case 'pdf-crop': {
+      const out = arg(args, '--out');
+      if (!args[0] || !out) throw new Error('Ange PDF, --page, --box och --out');
+      const dpi = Number(arg(args, '--dpi') ?? '200');
+      if (!Number.isFinite(dpi) || dpi < 50 || dpi > 600) throw new Error('--dpi måste vara mellan 50 och 600');
+      const size = await cropFigure(args[0], Number(arg(args, '--page')), parseBox(arg(args, '--box')), out, {
+        dpi,
+        trim: !args.includes('--no-trim'),
+      });
+      console.log(`Sparade ${out} (${size.width}×${size.height} px). Lägg in den i "media" med en beskrivande alt-text.`);
       break;
     }
     default:
