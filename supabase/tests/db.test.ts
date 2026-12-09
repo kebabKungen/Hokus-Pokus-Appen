@@ -130,19 +130,26 @@ describe('import och versionering', () => {
 
   it('ändrat innehåll ger ny version och nytt facit, gamla versionen sparas', async () => {
     const doc = JSON.parse(seedSql.slice(seedSql.indexOf('$hpq$') + 5, seedSql.lastIndexOf('$hpq$')));
+    const qid = doc.questions[0].id;
+    const count = async (sql: string) => (await db.query(sql, [qid])).rows[0].n as number;
+    const before = {
+      version: (await db.query('select version from questions where id = $1', [qid])).rows[0].version as number,
+      versions: await count('select count(*)::int as n from question_versions where question_id = $1'),
+      keys: await count('select count(*)::int as n from answer_keys where question_id = $1'),
+    };
     doc.questions[0].stem = doc.questions[0].stem + ' (rättad)';
     doc.questions[0].contentHash = 'changed-hash';
-    const r = await db.query('select public.import_exam_document($1::jsonb) as rep', [JSON.stringify(doc)]);
-    expect(r.rows[0].rep).toMatchObject({ updated: 1 });
-    const qid = doc.questions[0].id;
-    const v = await db.query('select version from questions where id = $1', [qid]);
-    expect(v.rows[0].version).toBe(2);
-    const versions = await db.query('select count(*)::int as n from question_versions where question_id = $1', [qid]);
-    expect(versions.rows[0].n).toBe(2);
-    const keys = await db.query('select count(*)::int as n from answer_keys where question_id = $1', [qid]);
-    expect(keys.rows[0].n).toBe(2);
-    // Återställ till ursprungsinnehållet (ger version 3 – historiken behålls).
-    await db.query(seedSql.replace(/^--.*$/gm, ''));
+    try {
+      const r = await db.query('select public.import_exam_document($1::jsonb) as rep', [JSON.stringify(doc)]);
+      expect(r.rows[0].rep).toMatchObject({ updated: 1 });
+      const v = await db.query('select version from questions where id = $1', [qid]);
+      expect(v.rows[0].version).toBe(before.version + 1);
+      expect(await count('select count(*)::int as n from question_versions where question_id = $1')).toBe(before.versions + 1);
+      expect(await count('select count(*)::int as n from answer_keys where question_id = $1')).toBe(before.keys + 1);
+    } finally {
+      // Återställ ursprungsinnehållet (ny version – historiken behålls) så att testet kan köras igen.
+      await db.query(seedSql.replace(/^--.*$/gm, ''));
+    }
   });
 
   it('facit måste peka på ett alternativ i samma fråga', async () => {
