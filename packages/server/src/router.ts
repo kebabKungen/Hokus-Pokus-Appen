@@ -65,7 +65,16 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/export$/, handler: (c, u) => exportData(c, u) },
   { method: 'DELETE', pattern: /^\/account$/, handler: (c, u) => deleteAccount(c, u) },
   { method: 'GET', pattern: /^\/ai-key$/, handler: (c, u) => getAiKeyStatus(c, u) },
-  { method: 'PUT', pattern: /^\/ai-key$/, handler: (c, u, _p, b) => saveAiKey(c, u, saveAiKeySchema.parse(b)) },
+  {
+    method: 'PUT',
+    pattern: /^\/ai-key$/,
+    handler: (c, u, _p, b) => {
+      // Ett tydligt meddelande om nyckelns format i stället för "Ogiltig indata".
+      const r = saveAiKeySchema.safeParse(b);
+      if (!r.success) throw new HttpError(400, r.error.issues[0]?.message ?? 'Ogiltig nyckel');
+      return saveAiKey(c, u, r.data);
+    },
+  },
   { method: 'DELETE', pattern: /^\/ai-key$/, handler: (c, u) => deleteAiKey(c, u) },
   { method: 'GET', pattern: /^\/ai-questions$/, handler: (c, u) => aiQuestionOverview(c, u) },
   { method: 'POST', pattern: /^\/ai-questions$/, handler: (c, u, _p, b) => generateAiQuestions(c, u, generateAiQuestionsSchema.parse(b)) },

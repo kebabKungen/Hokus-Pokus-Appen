@@ -42,6 +42,7 @@ p { margin: 0 0 8px; }
 }
 .card.accent { border-color: var(--c-primary); background: var(--c-primary-soft); }
 .card.clickable { cursor: pointer; text-decoration: none; color: inherit; display: block; box-shadow: 0 4px 0 var(--c-border); transition: transform .1s; }
+.card.clickable.stack-sm { display: flex; flex-direction: column; gap: 8px; }
 .card.clickable:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-border); }
 
 .btn {
