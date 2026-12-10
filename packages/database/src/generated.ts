@@ -621,14 +621,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"daily_goal_questions": number,"display_name": string | null,"exam_date": string | null,"id": string,"is_admin": boolean,"onboarding_completed": boolean,"privacy_level": Database["public"]['Enums']["privacy_level"],"reminder_time": string | null,"reminders_enabled": boolean,"target_score": number,"theme": string,"timezone": string,"updated_at": string,"username": string,"xp_total": number
+                    "avatar_path": string | null,"created_at": string,"daily_goal_questions": number,"display_name": string | null,"exam_date": string | null,"hide_from_global": boolean,"id": string,"is_admin": boolean,"onboarding_completed": boolean,"privacy_level": Database["public"]['Enums']["privacy_level"],"reminder_time": string | null,"reminders_enabled": boolean,"target_score": number,"theme": string,"timezone": string,"updated_at": string,"username": string,"xp_total": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"id": string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username": string,"xp_total"?: number
+                    "avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id": string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username": string,"xp_total"?: number
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"id"?: string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username"?: string,"xp_total"?: number
+                    "avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id"?: string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username"?: string,"xp_total"?: number
                   }
                   Relationships: [
                     

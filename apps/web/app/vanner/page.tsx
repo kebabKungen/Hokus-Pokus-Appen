@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { ChallengeKind, ChallengeView, FriendPerson, FriendsData, LeaderboardPeriod } from '@hpq/core';
+import type { ChallengeKind, ChallengeView, FriendPerson, FriendsData, LeaderboardPeriod, LeaderboardScope } from '@hpq/core';
 import { SECTIONS, SECTION_CODES, type SectionCode } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { ErrorBox, Loading, TopBar } from '@/components/ui';
@@ -130,12 +130,20 @@ function FriendsTab({ data, setData }: { data: FriendsData; setData: (d: Friends
 
 function LeaderboardTab() {
   const [period, setPeriod] = useState<LeaderboardPeriod>('week');
-  const { data, error, loading, reload } = useData(() => getApi().getLeaderboard(period), [period]);
+  const [scope, setScope] = useState<LeaderboardScope>('friends');
+  const { data, error, loading, reload } = useData(() => getApi().getLeaderboard(period, scope), [period, scope]);
   return (
     <div className="card stack-sm">
-      <div className="row between">
+      <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="bold">🏆 Topplista</div>
-        <div className="row" role="tablist" style={{ gap: 6 }}>
+        <div className="row" role="tablist" aria-label="Vilka" style={{ gap: 6 }}>
+          {(['friends', 'global'] as const).map((s) => (
+            <button key={s} role="tab" aria-selected={scope === s} className={`btn small ${scope === s ? '' : 'secondary'}`} onClick={() => setScope(s)}>
+              {s === 'friends' ? 'Vänner' : 'Alla'}
+            </button>
+          ))}
+        </div>
+        <div className="row" role="tablist" aria-label="Period" style={{ gap: 6 }}>
           {(['week', 'month'] as const).map((p) => (
             <button key={p} role="tab" aria-selected={period === p} className={`btn small ${period === p ? '' : 'secondary'}`} onClick={() => setPeriod(p)}>
               {p === 'week' ? 'Veckan' : 'Månaden'}
@@ -171,7 +179,13 @@ function LeaderboardTab() {
           </tbody>
         </table>
       )}
-      {data && data.rows.length < 2 && <div className="small muted">Lägg till vänner för att tävla på topplistan.</div>}
+      {data && data.scope === 'friends' && data.rows.length < 2 && <div className="small muted">Lägg till vänner för att tävla på topplistan.</div>}
+      {data && data.scope === 'global' && (
+        <div className="small muted">
+          {data.total} deltagare{data.total > 100 ? ' (topp 100 visas)' : ''}.{' '}
+          {data.hiddenMe ? 'Du är dold för andra – bara du ser din placering. Ändra i inställningarna.' : 'Du kan dölja dig i inställningarna.'}
+        </div>
+      )}
     </div>
   );
 }

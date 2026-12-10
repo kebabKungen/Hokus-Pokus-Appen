@@ -18,6 +18,7 @@ export default function Settings() {
   const [displayName, setDisplayName] = useState('');
   const [target, setTarget] = useState(1.5);
   const [goal, setGoal] = useState(10);
+  const [showGlobal, setShowGlobal] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (p) {
@@ -25,6 +26,7 @@ export default function Settings() {
       setDisplayName(p.displayName ?? '');
       setTarget(p.targetScore);
       setGoal(p.dailyGoalQuestions);
+      setShowGlobal(!p.hideFromGlobal);
     }
   }, [p]);
   if (loading && !p) return <Loading />;
@@ -33,7 +35,7 @@ export default function Settings() {
   async function save() {
     setMsg(null);
     try {
-      await getApi().updateProfile({ username, displayName: displayName.trim(), targetScore: target, dailyGoalQuestions: goal });
+      await getApi().updateProfile({ username, displayName: displayName.trim(), targetScore: target, dailyGoalQuestions: goal, hideFromGlobal: !showGlobal });
       setMsg('Sparat!');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Fel');
@@ -71,6 +73,12 @@ export default function Settings() {
         <T bold>Dagligt mål</T>
         <View style={styles.grid}>
           {GOALS.map((g) => <Choice key={g} label={String(g)} selected={goal === g} onPress={() => setGoal(g)} style={{ width: '23%' }} />)}
+        </View>
+        <T bold>Global topplista</T>
+        <T size="xs" muted>Andra ser då ditt namn, minuter, XP och rätt svar. Aldrig e-post.</T>
+        <View style={styles.grid}>
+          <Choice label="Visa mig" selected={showGlobal} onPress={() => setShowGlobal(true)} style={{ width: '48%' }} />
+          <Choice label="Dölj mig" selected={!showGlobal} onPress={() => setShowGlobal(false)} style={{ width: '48%' }} />
         </View>
         {msg && <T bold>{msg}</T>}
         <Button title="Spara" onPress={save} />

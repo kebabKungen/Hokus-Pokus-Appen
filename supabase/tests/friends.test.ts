@@ -124,6 +124,47 @@ describe('vänner', () => {
     expect(friendsOfB.body.friends.find((f) => f.userId === a.id)!.minutesThisWeek).toBe(3);
   });
 
+  it('global topplista: alla syns utan att vara vänner, man kan dölja sig (issue #6)', async () => {
+    const [a, b, c] = users as [User, User, User];
+    // B och C är inte vänner, men C ser B och A globalt. A har pluggat 3 minuter (testet ovan).
+    const lbC = await as<LeaderboardData>(c, 'GET', '/leaderboard/global/week');
+    expect(lbC.status).toBe(200);
+    expect(lbC.body.scope).toBe('global');
+    expect(lbC.body.hiddenMe).toBe(false);
+    const ids = lbC.body.rows.map((r) => r.userId);
+    for (const u of [a, b, c]) expect(ids).toContain(u.id);
+    expect(lbC.body.total).toBeGreaterThanOrEqual(3);
+    const rowA = lbC.body.rows.find((r) => r.userId === a.id)!;
+    expect(rowA.minutes).toBe(3);
+    expect(rowA.rank).toBeLessThan(lbC.body.rows.find((r) => r.userId === b.id)!.rank);
+    expect(lbC.body.rows.filter((r) => r.isMe).map((r) => r.userId)).toEqual([c.id]);
+    // Rangordningen är sorterad och bara namn lämnas ut, aldrig e-post.
+    const ranks = lbC.body.rows.map((r) => r.rank);
+    expect([...ranks].sort((x, y) => x - y)).toEqual(ranks);
+    expect(JSON.stringify(lbC.body)).not.toContain('@example.com');
+    expect(Object.keys(rowA).sort()).toEqual(['answers', 'correct', 'displayName', 'isMe', 'minutes', 'rank', 'username', 'userId', 'xp'].sort());
+
+    // C döljer sig: B ser inte C längre, men C ser sin egen placering och vänlistan påverkas inte.
+    const patched = await as<{ hideFromGlobal: boolean }>(c, 'PATCH', '/profile', { hideFromGlobal: true });
+    expect(patched.status).toBe(200);
+    expect(patched.body.hideFromGlobal).toBe(true);
+    expect((await as<LeaderboardData>(b, 'GET', '/leaderboard/global/week')).body.rows.map((r) => r.userId)).not.toContain(c.id);
+    const own = await as<LeaderboardData>(c, 'GET', '/leaderboard/global/month');
+    expect(own.body.hiddenMe).toBe(true);
+    expect(own.body.rows.find((r) => r.isMe)?.userId).toBe(c.id);
+    expect((await as<LeaderboardData>(a, 'GET', '/leaderboard/week')).body.rows.map((r) => r.userId)).toContain(c.id);
+
+    // Synlig igen.
+    await as(c, 'PATCH', '/profile', { hideFromGlobal: false });
+    expect((await as<LeaderboardData>(b, 'GET', '/leaderboard/global/week')).body.rows.map((r) => r.userId)).toContain(c.id);
+    // Vänlistan har scope friends; okänd period ger 404.
+    expect((await as<LeaderboardData>(b, 'GET', '/leaderboard/week')).body.scope).toBe('friends');
+    expect((await as(b, 'GET', '/leaderboard/global/year')).status).toBe(404);
+    // Klienter kan inte läsa andras profiler direkt.
+    const client = createClient(env.apiUrl, env.anonKey, { global: { headers: { Authorization: `Bearer ${b.token}` } } });
+    expect(((await client.from('profiles').select('id')).data ?? []).map((r) => r.id)).toEqual([b.id]);
+  });
+
   it('samma frågor: båda spelar, flest rätt vinner, XP en gång', async () => {
     const [a, b] = users as [User, User];
     const created = await as<ChallengeView>(a, 'POST', '/challenges', { friendId: b.id, kind: 'same_questions', count: 5 });

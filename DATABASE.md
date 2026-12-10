@@ -55,7 +55,10 @@ Postgres i Supabase. Schemat ligger i `supabase/migrations/` och tillämpas med 
 | `friend_cheers` | Lyckohälsning, högst en per vän och dag |
 | `challenges`, `challenge_participants` | Veckoduell (flest rätt på 7 dagar) eller samma frågor (flest rätt, sedan snabbast). `config.kind` anger typen, `declined_at` att någon tackat nej. Avgörs när tävlingen läses; vinnaren får `challenge_win` (50 XP) en gång |
 
-All skrivning sker via servern. Servern visar bara data om den egna användaren och dess vänner.
+All skrivning sker via servern. Servern visar bara data om den egna användaren och dess vänner, med ett undantag: den globala topplistan.
+
+### Global topplista (`…_global_leaderboard.sql`, issue #6)
+`profiles.hide_from_global` (standard `false`). Den globala topplistan (`GET /api/leaderboard/global/week|month`) visar alla som inte valt att dölja sig, med användarnamn, visningsnamn, minuter, XP och rätt svar. Den visar aldrig e-post, och högst 100 rader plus den egna. En dold användare ser fortfarande sin egen placering. Klienter kan inte läsa andras profiler direkt, eftersom listan räknas ut av servern.
 
 ### Fördelning bland provdeltagare (`…_norm_distribution.sql`, issue #5)
 

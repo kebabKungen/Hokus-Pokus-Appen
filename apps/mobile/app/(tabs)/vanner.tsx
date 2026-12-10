@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
-import type { ChallengeKind, ChallengeView, FriendPerson, FriendsData, LeaderboardPeriod } from '@hpq/core';
+import type { ChallengeKind, ChallengeView, FriendPerson, FriendsData, LeaderboardPeriod, LeaderboardScope } from '@hpq/core';
 import { SECTIONS, SECTION_CODES, type SectionCode } from '@hpq/types';
 import { Button, Card, Choice, ErrorView, Loading, Row, Screen, T, styles } from '@/components';
 import { getApi } from '@/client';
@@ -120,10 +120,15 @@ function FriendsTab({ data, setData }: { data: FriendsData; setData: (d: Friends
 
 function LeaderboardTab() {
   const [period, setPeriod] = useState<LeaderboardPeriod>('week');
-  const { data, error, loading, reload } = useData(() => getApi().getLeaderboard(period), [period]);
+  const [scope, setScope] = useState<LeaderboardScope>('friends');
+  const { data, error, loading, reload } = useData(() => getApi().getLeaderboard(period, scope), [period, scope]);
   return (
     <Card>
       <T bold>🏆 Topplista</T>
+      <Row>
+        <Choice label="Vänner" selected={scope === 'friends'} onPress={() => setScope('friends')} style={{ flex: 1 }} />
+        <Choice label="Alla" selected={scope === 'global'} onPress={() => setScope('global')} style={{ flex: 1 }} />
+      </Row>
       <Row>
         <Choice label="Veckan" selected={period === 'week'} onPress={() => setPeriod('week')} style={{ flex: 1 }} />
         <Choice label="Månaden" selected={period === 'month'} onPress={() => setPeriod('month')} style={{ flex: 1 }} />
@@ -141,7 +146,13 @@ function LeaderboardTab() {
           </Row>
         ))
       )}
-      {data && data.rows.length < 2 && <T size="sm" muted>Lägg till vänner för att tävla på topplistan.</T>}
+      {data && data.scope === 'friends' && data.rows.length < 2 && <T size="sm" muted>Lägg till vänner för att tävla på topplistan.</T>}
+      {data && data.scope === 'global' && (
+        <T size="sm" muted>
+          {data.total} deltagare{data.total > 100 ? ' (topp 100 visas)' : ''}.{' '}
+          {data.hiddenMe ? 'Du är dold för andra – bara du ser din placering. Ändra i inställningarna.' : 'Du kan dölja dig i inställningarna.'}
+        </T>
+      )}
     </Card>
   );
 }

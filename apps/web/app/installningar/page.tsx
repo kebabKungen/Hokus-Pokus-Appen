@@ -26,6 +26,7 @@ function Settings() {
         dailyGoalQuestions: p.dailyGoalQuestions,
         timezone: p.timezone,
         theme: p.theme,
+        hideFromGlobal: p.hideFromGlobal,
       });
   }, [p]);
   if (loading && !p) return <Loading />;
@@ -103,6 +104,13 @@ function Settings() {
             <option value="light">Ljust</option>
             <option value="dark">Mörkt</option>
           </select>
+        </label>
+        <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={!form.hideFromGlobal} onChange={(e) => set('hideFromGlobal', !e.target.checked)} />
+          <span>
+            Visa mig på den globala topplistan
+            <span className="small muted" style={{ display: 'block' }}>Andra ser då ditt visnings- eller användarnamn, minuter, XP och rätt svar. Aldrig e-post.</span>
+          </span>
         </label>
         <label className="field">Tidszon<input className="input" value={form.timezone ?? ''} onChange={(e) => set('timezone', e.target.value)} /></label>
         {err && <p className="error" role="alert">{err}</p>}

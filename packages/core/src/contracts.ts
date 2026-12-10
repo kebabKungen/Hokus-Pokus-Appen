@@ -293,8 +293,16 @@ export interface LeaderboardRow extends FriendPerson {
   isMe: boolean;
 }
 
+export type LeaderboardScope = 'friends' | 'global';
+
 export interface LeaderboardData {
   period: LeaderboardPeriod;
+  /** friends: jag och mina vänner. global: alla som inte valt att dölja sig (issue #6). */
+  scope: LeaderboardScope;
+  /** Antal deltagare totalt (globala listan visar högst 100 rader plus min egen). */
+  total: number;
+  /** Jag har valt att dölja mig globalt: andra ser mig inte, men jag ser min egen placering. */
+  hiddenMe: boolean;
   from: string;
   to: string;
   rows: LeaderboardRow[];
@@ -373,7 +381,7 @@ export interface Api {
   respondFriendRequest(id: string, accept: boolean): Promise<FriendsData>;
   removeFriend(userId: string): Promise<FriendsData>;
   cheerFriend(userId: string): Promise<FriendsData>;
-  getLeaderboard(period: LeaderboardPeriod): Promise<LeaderboardData>;
+  getLeaderboard(period: LeaderboardPeriod, scope?: LeaderboardScope): Promise<LeaderboardData>;
   listChallenges(): Promise<ChallengeView[]>;
   createChallenge(input: { friendId: string; kind: ChallengeKind; section?: SectionCode | null; count?: number }): Promise<ChallengeView>;
   declineChallenge(id: string): Promise<ChallengeView>;

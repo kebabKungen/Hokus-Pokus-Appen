@@ -23,6 +23,7 @@ export const profileUpdateSchema = z.object({
   dailyGoalQuestions: z.number().int().min(5).max(100).optional(),
   timezone: z.string().min(1).max(64).optional(),
   privacyLevel: z.enum(PRIVACY_LEVELS).optional(),
+  hideFromGlobal: z.boolean().optional(),
   onboardingCompleted: z.boolean().optional(),
   theme: z.enum(['system', 'light', 'dark']).optional(),
   remindersEnabled: z.boolean().optional(),
@@ -40,6 +41,8 @@ export interface Profile {
   dailyGoalQuestions: number;
   timezone: string;
   privacyLevel: PrivacyLevel;
+  /** Dold på den globala topplistan (issue #6). */
+  hideFromGlobal: boolean;
   onboardingCompleted: boolean;
   theme: 'system' | 'light' | 'dark';
   remindersEnabled: boolean;

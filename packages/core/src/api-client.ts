@@ -102,7 +102,7 @@ export function createApiClient(opts: ApiClientOptions): Api {
     respondFriendRequest: (id, accept) => request('POST', `/friends/requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'decline'}`, {}),
     removeFriend: (userId) => request('DELETE', `/friends/${encodeURIComponent(userId)}`),
     cheerFriend: (userId) => request('POST', `/friends/${encodeURIComponent(userId)}/cheer`, {}),
-    getLeaderboard: (period) => request('GET', `/leaderboard/${period}`),
+    getLeaderboard: (period, scope = 'friends') => request('GET', scope === 'global' ? `/leaderboard/global/${period}` : `/leaderboard/${period}`),
     listChallenges: () => request('GET', '/challenges'),
     createChallenge: (input) => request('POST', '/challenges', input),
     declineChallenge: (id) => request('POST', `/challenges/${encodeURIComponent(id)}/decline`, {}),

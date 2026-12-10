@@ -199,45 +199,71 @@ export async function cheerFriend(ctx: ServerContext, userId: string, otherId: s
   return getFriends(ctx, userId);
 }
 
-/** Topplista för mig och mina vänner: pluggade minuter, XP, svar och rätt svar under perioden. */
-export async function getLeaderboard(ctx: ServerContext, userId: string, period: LeaderboardPeriod): Promise<LeaderboardData> {
+export type LeaderboardScope = 'friends' | 'global';
+
+/** Högst så många rader i den globala listan; min egen rad läggs alltid till. */
+export const GLOBAL_LEADERBOARD_LIMIT = 100;
+
+/**
+ * Topplista under perioden: pluggade minuter, XP, svar och rätt svar.
+ * friends: jag och mina vänner. global: alla som inte valt att dölja sig, plus jag själv.
+ * Bara användarnamn och visningsnamn lämnas ut.
+ */
+export async function getLeaderboard(
+  ctx: ServerContext,
+  userId: string,
+  period: LeaderboardPeriod,
+  scope: LeaderboardScope = 'friends',
+): Promise<LeaderboardData> {
   const me = await loadProfileRow(ctx, userId);
   const today = todayKey(ctx, me.timezone);
   const from = period === 'week' ? weekStart(today) : `${today.slice(0, 7)}-01`;
-  const ids = [userId, ...(await friendIds(ctx, userId))];
+  let ids: string[];
+  let hiddenMe = false;
+  if (scope === 'global') {
+    const [visible, mine] = await Promise.all([
+      fetchAll((a, b) => ctx.db.from('profiles').select('id').eq('hide_from_global', false).order('id').range(a, b)),
+      ctx.db.from('profiles').select('hide_from_global').eq('id', userId).single(),
+    ]);
+    hiddenMe = mine.data?.hide_from_global ?? false;
+    ids = [...new Set([userId, ...visible.map((r) => r.id)])];
+  } else {
+    ids = [userId, ...(await friendIds(ctx, userId))];
+  }
+  const idSet = new Set(ids);
+  // Globalt kan listan bli lång: läs hela perioden och filtrera här i stället för en jättelång in()-lista.
+  const byUser = <T extends { user_id: string }>(rows: T[]) => rows.filter((r) => idSet.has(r.user_id));
   const [people, stats, xp] = await Promise.all([
     peopleById(ctx, ids),
-    fetchAll((a, b) =>
-      ctx.db
-        .from('user_statistics')
-        .select('user_id, answers, correct, time_ms')
-        .in('user_id', ids)
-        .gte('date', from)
-        .lte('date', today)
-        .range(a, b),
-    ),
-    fetchAll((a, b) =>
-      ctx.db
-        .from('xp_transactions')
-        .select('user_id, amount')
-        .in('user_id', ids)
-        .gte('local_date', from)
-        .lte('local_date', today)
-        .range(a, b),
-    ),
+    fetchAll((a, b) => {
+      const q = ctx.db.from('user_statistics').select('user_id, answers, correct, time_ms').gte('date', from).lte('date', today);
+      return (scope === 'global' ? q : q.in('user_id', ids)).order('user_id').order('date').range(a, b);
+    }).then(byUser),
+    fetchAll((a, b) => {
+      const q = ctx.db.from('xp_transactions').select('id, user_id, amount').gte('local_date', from).lte('local_date', today);
+      return (scope === 'global' ? q : q.in('user_id', ids)).order('id').range(a, b);
+    }).then(byUser),
   ]);
+  const sums = new Map(ids.map((id) => [id, { minutesMs: 0, answers: 0, correct: 0, xp: 0 }]));
+  for (const r of stats) {
+    const t = sums.get(r.user_id)!;
+    t.minutesMs += Number(r.time_ms);
+    t.answers += r.answers;
+    t.correct += r.correct;
+  }
+  for (const r of xp) sums.get(r.user_id)!.xp += r.amount;
   const rows: Omit<LeaderboardRow, 'rank'>[] = ids.map((id) => {
-    const s = stats.filter((r) => r.user_id === id);
+    const t = sums.get(id)!;
     return {
       ...person(people.get(id), id),
-      minutes: Math.round(s.reduce((a, r) => a + Number(r.time_ms), 0) / 60_000),
-      answers: s.reduce((a, r) => a + r.answers, 0),
-      correct: s.reduce((a, r) => a + r.correct, 0),
-      xp: xp.filter((r) => r.user_id === id).reduce((a, r) => a + r.amount, 0),
+      minutes: Math.round(t.minutesMs / 60_000),
+      answers: t.answers,
+      correct: t.correct,
+      xp: t.xp,
       isMe: id === userId,
     };
   });
-  rows.sort((a, b) => b.minutes - a.minutes || b.xp - a.xp || b.correct - a.correct);
+  rows.sort((a, b) => b.minutes - a.minutes || b.xp - a.xp || b.correct - a.correct || a.username.localeCompare(b.username));
   // Lika resultat delar placering.
   let rank = 0;
   const ranked = rows.map((r, i) => {
@@ -245,5 +271,6 @@ export async function getLeaderboard(ctx: ServerContext, userId: string, period:
     if (!prev || prev.minutes !== r.minutes || prev.xp !== r.xp || prev.correct !== r.correct) rank = i + 1;
     return { ...r, rank };
   });
-  return { period, from, to: today, rows: ranked };
+  const shown = scope === 'global' ? ranked.filter((r, i) => i < GLOBAL_LEADERBOARD_LIMIT || r.isMe) : ranked;
+  return { period, scope, from, to: today, total: ranked.length, hiddenMe, rows: shown };
 }

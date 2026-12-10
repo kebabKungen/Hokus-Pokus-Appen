@@ -109,6 +109,11 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'DELETE', pattern: /^\/friends\/([\w-]+)$/, handler: (c, u, p) => removeFriend(c, u, p[0]!) },
   { method: 'POST', pattern: /^\/friends\/([\w-]+)\/cheer$/, handler: (c, u, p) => cheerFriend(c, u, p[0]!) },
   { method: 'GET', pattern: /^\/leaderboard\/(week|month)$/, handler: (c, u, p) => getLeaderboard(c, u, p[0] as 'week' | 'month') },
+  {
+    method: 'GET',
+    pattern: /^\/leaderboard\/global\/(week|month)$/,
+    handler: (c, u, p) => getLeaderboard(c, u, p[0] as 'week' | 'month', 'global'),
+  },
   { method: 'GET', pattern: /^\/challenges$/, handler: (c, u) => listChallenges(c, u) },
   { method: 'POST', pattern: /^\/challenges$/, handler: (c, u, _p, b) => createChallenge(c, u, parseWithMessage(createChallengeSchema, b)) },
   { method: 'POST', pattern: /^\/challenges\/([\w-]+)\/decline$/, handler: (c, u, p) => declineChallenge(c, u, p[0]!) },
