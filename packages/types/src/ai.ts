@@ -12,7 +12,7 @@ export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
 export const AI_KEY_HINTS: Record<AiProviderId, { prefix: string; where: string }> = {
   anthropic: { prefix: 'sk-ant-', where: 'console.anthropic.com' },
   openai: { prefix: 'sk-', where: 'platform.openai.com' },
-  google: { prefix: 'AIza', where: 'aistudio.google.com' },
+  google: { prefix: 'AQ. eller AIza', where: 'aistudio.google.com' },
 };
 
 /** Längsta tillåtna egna AI-instruktion. */

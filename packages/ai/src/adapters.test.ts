@@ -49,6 +49,10 @@ describe('nycklar och modellval', () => {
     expect(AI_KEY_PATTERNS.openai.test('sk-ant-api03-abcdefghijkl')).toBe(false);
     expect(AI_KEY_PATTERNS.openai.test('sk-proj-abcdefghijklmnop')).toBe(true);
     expect(AI_KEY_PATTERNS.google.test('AIzaSyA1234567890abcdefghijklmn')).toBe(true);
+    // Nytt format från Google AI Studio (sedan maj 2026).
+    expect(AI_KEY_PATTERNS.google.test('AQ.Ab8RN6IAbcdefghij-klmnop_qrstuvwxyz0123456789')).toBe(true);
+    expect(AI_KEY_PATTERNS.google.test('AQ.kort')).toBe(false);
+    expect(AI_KEY_PATTERNS.openai.test('AQ.Ab8RN6IAbcdefghij-klmnop_qrstuvwxyz')).toBe(false);
     expect(AI_KEY_PATTERNS.google.test('sk-proj-abcdefghijklmnop')).toBe(false);
   });
 

@@ -4,7 +4,8 @@ import type { AiProviderId } from '@hpq/types';
 export const AI_KEY_PATTERNS: Record<AiProviderId, RegExp> = {
   anthropic: /^sk-ant-[\w-]{10,}$/,
   openai: /^sk-(?!ant-)[\w-]{10,}$/,
-  google: /^AIza[\w-]{20,}$/,
+  // AI Studio ger sedan maj 2026 nycklar som börjar med "AQ."; äldre nycklar börjar med "AIza".
+  google: /^(?:AIza[\w-]{20,}|AQ\.[\w.-]{20,})$/,
 };
 
 /**

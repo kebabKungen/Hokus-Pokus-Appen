@@ -59,7 +59,7 @@ Användaren väljer leverantör och lägger in sin egen nyckel under **Inställn
 |---|---|---|
 | Claude (Anthropic) | `sk-ant-` | console.anthropic.com |
 | ChatGPT (OpenAI) | `sk-` | platform.openai.com |
-| Gemini (Google) | `AIza` | aistudio.google.com |
+| Gemini (Google) | `AQ.` (nya nycklar från AI Studio sedan maj 2026) eller `AIza` (äldre) | aistudio.google.com |
 
 Därefter kan hen skapa uppgifter under **Träna → AI-övning**, få förklaringar och reflektera efter fel svar. Kostnaden dras från användarens eget konto hos leverantören, och serverns månadsbudget påverkas inte (kostnaden loggas som 0).
 
