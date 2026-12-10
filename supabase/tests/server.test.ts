@@ -581,6 +581,9 @@ describe('API', () => {
   });
 
   it('statistiken jämför estimatet med fördelningen bland provdeltagarna', async () => {
+    // Testdatabasen: börja utan fördelningsdata.
+    await db.query('delete from exam_norm_distribution');
+    await db.query('delete from exam_part_stats');
     const before = await api<StatsData>('GET', '/stats');
     expect(before.status).toBe(200);
     expect(before.body.population).toBeNull();

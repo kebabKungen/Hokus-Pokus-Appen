@@ -60,8 +60,8 @@ export interface DashboardData {
   continueSession: { id: string; mode: SessionMode; answered: number; total: number; startedAt: string } | null;
   dailyChallenge: { available: boolean; completed: boolean; correct: number | null; total: number };
   bank: { total: number; bySection: Record<SectionCode, number>; testDataOnly: boolean };
-  /** Fas 2 – tom lista i MVP. */
-  friendsActivity: never[];
+  /** Hälsningar och tävlingshändelser från vänner (senaste dygnen). */
+  friendsActivity: FriendActivity[];
 }
 
 export interface SectionStats {
@@ -247,6 +247,97 @@ export interface GenerateAiQuestionsResult {
   bySection: Record<AiSection, number>;
 }
 
+// ---------------------------------------------------------------------------
+// Vänner, topplista och tävlingar (issue #3)
+// ---------------------------------------------------------------------------
+
+export interface FriendPerson {
+  userId: string;
+  username: string;
+  displayName: string | null;
+}
+
+export interface FriendSummary extends FriendPerson {
+  streak: number;
+  /** Senaste dag med aktivitet (lokalt datum) eller null. */
+  lastActiveDate: string | null;
+  minutesThisWeek: number;
+  /** Har jag redan hälsat på vännen i dag? */
+  cheeredToday: boolean;
+  since: string;
+}
+
+export interface FriendRequestItem {
+  id: string;
+  person: FriendPerson;
+  createdAt: string;
+}
+
+export interface FriendsData {
+  friends: FriendSummary[];
+  incoming: FriendRequestItem[];
+  outgoing: FriendRequestItem[];
+  /** Hälsningar till mig de senaste 7 dagarna. */
+  cheers: { from: FriendPerson; date: string }[];
+  me: FriendPerson;
+}
+
+export type LeaderboardPeriod = 'week' | 'month';
+
+export interface LeaderboardRow extends FriendPerson {
+  rank: number;
+  minutes: number;
+  xp: number;
+  answers: number;
+  correct: number;
+  isMe: boolean;
+}
+
+export interface LeaderboardData {
+  period: LeaderboardPeriod;
+  from: string;
+  to: string;
+  rows: LeaderboardRow[];
+}
+
+export type ChallengeKind = 'week_duel' | 'same_questions';
+export type ChallengeStatus = 'running' | 'finished' | 'expired' | 'cancelled';
+
+export interface ChallengeParticipantView extends FriendPerson {
+  score: number | null;
+  timeSec: number | null;
+  finished: boolean;
+  declined: boolean;
+  isMe: boolean;
+}
+
+export interface ChallengeView {
+  id: string;
+  kind: ChallengeKind;
+  status: ChallengeStatus;
+  createdAt: string;
+  expiresAt: string;
+  createdByMe: boolean;
+  questionCount: number | null;
+  section: SectionCode | null;
+  participants: ChallengeParticipantView[];
+  /** null = ingen vinnare än (pågår) eller oavgjort när status är finished. */
+  winnerId: string | null;
+  draw: boolean;
+  /** Mitt pass i en samma-frågor-duell, om jag har startat det. */
+  mySessionId: string | null;
+  canStart: boolean;
+  canDecline: boolean;
+}
+
+export interface FriendActivity {
+  kind: 'cheer' | 'challenge_invite' | 'challenge_result';
+  from: FriendPerson;
+  at: string;
+  challengeId?: string;
+  text: string;
+}
+
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
@@ -277,4 +368,14 @@ export interface Api {
   aiQuestions(): Promise<AiQuestionOverview>;
   generateAiQuestions(input: { section: AiSection; count?: number; difficulty?: 'easy' | 'medium' | 'hard' | null }): Promise<GenerateAiQuestionsResult>;
   reportAiQuestion(questionId: string, reason?: string): Promise<{ ok: true }>;
+  getFriends(): Promise<FriendsData>;
+  sendFriendRequest(username: string): Promise<FriendsData>;
+  respondFriendRequest(id: string, accept: boolean): Promise<FriendsData>;
+  removeFriend(userId: string): Promise<FriendsData>;
+  cheerFriend(userId: string): Promise<FriendsData>;
+  getLeaderboard(period: LeaderboardPeriod): Promise<LeaderboardData>;
+  listChallenges(): Promise<ChallengeView[]>;
+  createChallenge(input: { friendId: string; kind: ChallengeKind; section?: SectionCode | null; count?: number }): Promise<ChallengeView>;
+  declineChallenge(id: string): Promise<ChallengeView>;
+  startChallenge(id: string): Promise<SessionPayload>;
 }

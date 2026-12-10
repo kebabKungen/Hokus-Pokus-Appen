@@ -50,6 +50,8 @@ export const createSessionInputSchema = z.object({
   questionCount: z.number().int().min(1).max(40).optional(),
   examId: z.string().optional(),
   difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  /** Tävling mot en vän (läget challenge). */
+  challengeId: z.string().uuid().optional(),
   /** Klientgenererat ID – gör att ett pass kan skapas offline och synkas. */
   clientSessionId: z.string().uuid().optional(),
 });

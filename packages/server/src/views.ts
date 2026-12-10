@@ -38,6 +38,7 @@ import { bankOverview } from './content';
 import { currentEstimateRow, delta30d, rowSections, rowToSummary } from './estimates';
 import { loadProfileRow, loadStreakView, progressSnapshot, syncAchievements, todayKey } from './progress';
 import { sectionSignals } from './sessions';
+import { friendActivity } from './challenges';
 
 function mapProfile(p: Tables<'profiles'>): Profile {
   return {
@@ -204,7 +205,7 @@ export async function getDashboard(ctx: ServerContext, userId: string): Promise<
       total: 10,
     },
     bank,
-    friendsActivity: [],
+    friendsActivity: await friendActivity(ctx, userId),
   };
 }
 

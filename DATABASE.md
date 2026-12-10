@@ -45,7 +45,26 @@ Postgres i Supabase. Schemat ligger i `supabase/migrations/` och tillämpas med 
 | `daily_goals`, `daily_challenges` | Dagsmål per användare och dagens gemensamma utmaning |
 
 ### Förberett för senare (`…_social_ai.sql`)
-`friend_requests`, `friendships`, `challenges`, `challenge_participants`, `leaderboards` och `ai_evaluations`. Tabellerna har schema och RLS men används inte i MVP.
+`friend_requests`, `friendships`, `challenges`, `challenge_participants`, `leaderboards` och `ai_evaluations`. `leaderboards` används inte: topplistan räknas live från `user_statistics` och `xp_transactions`.
+
+### Vänner och tävlingar (`…_friends.sql`, issue #3)
+
+| Tabell | Innehåll |
+|---|---|
+| `friend_requests`, `friendships` | Förfrågan via exakt användarnamn; vänskap lagras en gång per par (`user_a < user_b`) |
+| `friend_cheers` | Lyckohälsning, högst en per vän och dag |
+| `challenges`, `challenge_participants` | Veckoduell (flest rätt på 7 dagar) eller samma frågor (flest rätt, sedan snabbast). `config.kind` anger typen, `declined_at` att någon tackat nej. Avgörs när tävlingen läses; vinnaren får `challenge_win` (50 XP) en gång |
+
+All skrivning sker via servern. Servern visar bara data om den egna användaren och dess vänner.
+
+### Fördelning bland provdeltagare (`…_norm_distribution.sql`, issue #5)
+
+| Tabell | Innehåll |
+|---|---|
+| `exam_norm_distribution` | Antal och andel provdeltagare per normerad poäng och provdel (UHR:s normeringstabeller) |
+| `exam_part_stats` | Medelvärde, standardavvikelse och antal deltagare per prov och provdel |
+
+Fylls med `pnpm run import norm-stats content/<prov>...` och läses bara av servern (statistiksidans kurva). Ligger utanför `exam_norms` så att en ny import av provet inte raderar dem.
 
 ### Egen AI-nyckel och AI-övning (`…_new_enum_values.sql`, `…_user_ai.sql`)
 | Tabell / kolumn | Innehåll |

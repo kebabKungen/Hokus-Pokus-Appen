@@ -57,7 +57,8 @@ export type XpReason =
   | 'daily_challenge'
   | 'daily_goal'
   | 'weekly_goal'
-  | 'achievement';
+  | 'achievement'
+  | 'challenge_win';
 
 export interface AnswerXpInput {
   section: SectionCode;

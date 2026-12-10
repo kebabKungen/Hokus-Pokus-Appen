@@ -19,6 +19,8 @@ import {
   setAiModelSchema,
 } from './ai-practice';
 import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
+import { cheerFriend, friendRequestSchema, getFriends, getLeaderboard, removeFriend, respondFriendRequest, sendFriendRequest } from './friends';
+import { createChallenge, createChallengeSchema, declineChallenge, listChallenges, startChallenge } from './challenges';
 import { abandonSession, createSession, finishSession, getSession, getSessionResult, submitAnswers } from './sessions';
 import {
   deleteAccount,
@@ -100,6 +102,17 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
     pattern: /^\/ai-questions\/([\w-]+)\/report$/,
     handler: (c, u, p, b) => reportAiQuestion(c, u, p[0]!, reportAiQuestionSchema.parse(b ?? {})),
   },
+  { method: 'GET', pattern: /^\/friends$/, handler: (c, u) => getFriends(c, u) },
+  { method: 'POST', pattern: /^\/friends\/requests$/, handler: (c, u, _p, b) => sendFriendRequest(c, u, parseWithMessage(friendRequestSchema, b)) },
+  { method: 'POST', pattern: /^\/friends\/requests\/([\w-]+)\/accept$/, handler: (c, u, p) => respondFriendRequest(c, u, p[0]!, true) },
+  { method: 'POST', pattern: /^\/friends\/requests\/([\w-]+)\/decline$/, handler: (c, u, p) => respondFriendRequest(c, u, p[0]!, false) },
+  { method: 'DELETE', pattern: /^\/friends\/([\w-]+)$/, handler: (c, u, p) => removeFriend(c, u, p[0]!) },
+  { method: 'POST', pattern: /^\/friends\/([\w-]+)\/cheer$/, handler: (c, u, p) => cheerFriend(c, u, p[0]!) },
+  { method: 'GET', pattern: /^\/leaderboard\/(week|month)$/, handler: (c, u, p) => getLeaderboard(c, u, p[0] as 'week' | 'month') },
+  { method: 'GET', pattern: /^\/challenges$/, handler: (c, u) => listChallenges(c, u) },
+  { method: 'POST', pattern: /^\/challenges$/, handler: (c, u, _p, b) => createChallenge(c, u, parseWithMessage(createChallengeSchema, b)) },
+  { method: 'POST', pattern: /^\/challenges\/([\w-]+)\/decline$/, handler: (c, u, p) => declineChallenge(c, u, p[0]!) },
+  { method: 'POST', pattern: /^\/challenges\/([\w-]+)\/start$/, handler: (c, u, p) => startChallenge(c, u, p[0]!) },
 ];
 
 const explainInputSchema = z.object({ questionId: z.uuid() });
@@ -127,6 +140,9 @@ export async function handleApi(ctx: ServerContext, req: ApiRequest): Promise<Ap
     }
     if (path.startsWith('/ai-questions/') && !UUID.test(params[0] ?? '')) {
       return { status: 404, body: { error: 'Uppgiften hittades inte' } };
+    }
+    if ((path.startsWith('/friends/') || path.startsWith('/challenges/')) && params[0] !== undefined && !UUID.test(params[0])) {
+      return { status: 404, body: { error: 'Hittades inte' } };
     }
     const userId = await authenticate(ctx, req.authorization);
     const body = await route.handler(ctx, userId, params, req.body ?? {});

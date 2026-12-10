@@ -149,14 +149,14 @@ isOneToOne: false
                   ]
                 },"challenge_participants": {
                   Row: {
-                    "challenge_id": string,"finished_at": string | null,"score": number | null,"session_id": string | null,"time_ms": number | null,"user_id": string
+                    "challenge_id": string,"declined_at": string | null,"finished_at": string | null,"score": number | null,"session_id": string | null,"time_ms": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "challenge_id": string,"finished_at"?: string | null,"score"?: number | null,"session_id"?: string | null,"time_ms"?: number | null,"user_id": string
+                    "challenge_id": string,"declined_at"?: string | null,"finished_at"?: string | null,"score"?: number | null,"session_id"?: string | null,"time_ms"?: number | null,"user_id": string
                   }
                   Update: {
-                    "challenge_id"?: string,"finished_at"?: string | null,"score"?: number | null,"session_id"?: string | null,"time_ms"?: number | null,"user_id"?: string
+                    "challenge_id"?: string,"declined_at"?: string | null,"finished_at"?: string | null,"score"?: number | null,"session_id"?: string | null,"time_ms"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -356,6 +356,32 @@ isOneToOne: false
       columns: ["source_id"]
 isOneToOne: false
       referencedRelation: "content_sources"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"friend_cheers": {
+                  Row: {
+                    "created_at": string,"from_user": string,"id": string,"local_date": string,"to_user": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"from_user": string,"id"?: string,"local_date": string,"to_user": string
+                  }
+                  Update: {
+                    "created_at"?: string,"from_user"?: string,"id"?: string,"local_date"?: string,"to_user"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "friend_cheers_from_user_fkey"
+      columns: ["from_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "friend_cheers_to_user_fkey"
+      columns: ["to_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]

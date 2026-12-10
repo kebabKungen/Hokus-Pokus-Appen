@@ -27,6 +27,7 @@ import { localDateKey, xpForAnswer, xpForSession, type XpReason } from '@hpq/gam
 import { computeOfficialResult, createRng, isCompletePart, fnv1a, type NormTable } from '@hpq/scoring';
 import { targetedWeights, type SectionSignal } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
+import { challengeQuestionIds } from './challenges';
 import { loadAnswerKeys, loadOwnAiPool, loadPool, loadQuestions } from './content';
 import { latestEstimateRow, recomputeEstimate, rowSections } from './estimates';
 import {
@@ -203,8 +204,17 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
       items = ids.map((questionId, position) => ({ position, questionId }));
       break;
     }
-    case 'challenge':
-      throw new HttpError(400, 'Utmaningar mot vänner kommer i en senare version');
+    case 'challenge': {
+      if (!input.challengeId) throw new HttpError(400, 'challengeId krävs för en tävling');
+      const ch = await challengeQuestionIds(ctx, userId, input.challengeId);
+      if (ch.sessionId) {
+        const existing = await loadSessionRow(ctx, userId, ch.sessionId);
+        if (existing.state === 'abandoned') throw new HttpError(409, 'Du har avbrutit ditt tävlingspass');
+        return getSession(ctx, userId, ch.sessionId);
+      }
+      items = ch.questionIds.map((questionId, position) => ({ position, questionId }));
+      break;
+    }
     default: {
       const isAi = input.mode === 'ai_practice';
       let pool = isAi ? await loadOwnAiPool(ctx, userId, sections) : await loadPool(ctx, sections);
@@ -280,6 +290,20 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
       if (again) return getSession(ctx, userId, again.id);
     }
     throw new HttpError(500, error.message);
+  }
+  if (input.mode === 'challenge' && input.challengeId) {
+    // Kopplar passet till tävlingen; finns redan ett pass (parallellt anrop) används det.
+    const { data: linked } = await ctx.db
+      .from('challenge_participants')
+      .update({ session_id: data.id })
+      .match({ challenge_id: input.challengeId, user_id: userId })
+      .is('session_id', null)
+      .select('session_id');
+    if (!linked?.length) {
+      await ctx.db.from('practice_sessions').update({ state: 'abandoned' }).eq('id', data.id);
+      const ch = await challengeQuestionIds(ctx, userId, input.challengeId);
+      if (ch.sessionId) return getSession(ctx, userId, ch.sessionId);
+    }
   }
   return getSession(ctx, userId, data.id);
 }
@@ -549,6 +573,14 @@ export async function finishSession(ctx: ServerContext, userId: string, id: stri
 
   const localDate = todayKey(ctx, profile.timezone);
   const correct = ans.filter((a) => a.is_correct).length;
+  if (row.mode === 'challenge') {
+    // Resultatet i tävlingen: rätt svar och total tid (obesvarade räknas som fel).
+    await ctx.db
+      .from('challenge_participants')
+      .update({ score: correct, time_ms: ans.reduce((s, a) => s + a.time_spent_ms, 0), finished_at: completedAt.toISOString() })
+      .match({ session_id: id, user_id: userId })
+      .is('finished_at', null);
+  }
   const sessionXp = xpForSession({
     mode: row.mode as SessionResult['mode'],
     answered: ans.length,

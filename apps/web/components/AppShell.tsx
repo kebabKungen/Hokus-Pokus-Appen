@@ -10,6 +10,7 @@ const NAV = [
   { href: '/traning', icon: '🎯', label: 'Träna' },
   { href: '/statistik', icon: '📈', label: 'Statistik' },
   { href: '/progression', icon: '🏆', label: 'Framsteg' },
+  { href: '/vanner', icon: '👥', label: 'Vänner' },
   { href: '/profil', icon: '🧙', label: 'Profil' },
 ];
 

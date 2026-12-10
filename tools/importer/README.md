@@ -12,6 +12,7 @@ Kör kommandona från repots rot:
 | `pnpm run import pdf-text fil.pdf` | Skriver ut PDF:ens text sida för sida, för att se hur den ser ut |
 | `pnpm run import pdf-draft fil.pdf --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]` | Gör ett **utkast** av frågorna i ett delprov |
 | `pnpm run import norms normering.pdf` | Tolkar en normeringstabell till JSON |
+| `pnpm run import norm-stats content/<prov>... [--dry-run]` | Läser fördelningen (antal, andel, medelvärde, sd) ur normeringstabellerna och sparar den för redan importerade prov. Kontrollerar att summor och kumulativ andel stämmer |
 | `pnpm run import pdf-page fil.pdf --page 7 --out sida7.png` | Renderar en sida med rutnät i procent, för att hitta figurer |
 | `pnpm run import pdf-crop fil.pdf --page 7 --box 10,35,80,30 --out media/xyz-12.png` | Beskär en figur till PNG. Rutan är `x,y,bredd,höjd` i procent av sidan, räknat från övre vänstra hörnet. Vita kanter trimmas bort (`--no-trim` stänger av). |
 | `pnpm run import pdf-questions provpass.pdf --out mapp [--dpi 200]` | Beskär varje kvantitativ uppgift (och DTK-figurer) till PNG och gör `kontaktark.png` att granska |

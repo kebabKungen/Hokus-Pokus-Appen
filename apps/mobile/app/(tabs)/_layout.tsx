@@ -25,6 +25,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="traning" options={{ title: 'Träna', tabBarIcon: icon('🎯') }} />
       <Tabs.Screen name="statistik" options={{ title: 'Statistik', tabBarIcon: icon('📈') }} />
       <Tabs.Screen name="framsteg" options={{ title: 'Framsteg', tabBarIcon: icon('🏆') }} />
+      <Tabs.Screen name="vanner" options={{ title: 'Vänner', tabBarIcon: icon('👥') }} />
       <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icon('🧙') }} />
     </Tabs>
   );

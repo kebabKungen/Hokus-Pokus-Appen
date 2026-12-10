@@ -97,5 +97,15 @@ export function createApiClient(opts: ApiClientOptions): Api {
     generateAiQuestions: (input) => request('POST', '/ai-questions', input, 300_000),
     reportAiQuestion: (questionId, reason) =>
       request('POST', `/ai-questions/${encodeURIComponent(questionId)}/report`, reason ? { reason } : {}),
+    getFriends: () => request('GET', '/friends'),
+    sendFriendRequest: (username) => request('POST', '/friends/requests', { username }),
+    respondFriendRequest: (id, accept) => request('POST', `/friends/requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'decline'}`, {}),
+    removeFriend: (userId) => request('DELETE', `/friends/${encodeURIComponent(userId)}`),
+    cheerFriend: (userId) => request('POST', `/friends/${encodeURIComponent(userId)}/cheer`, {}),
+    getLeaderboard: (period) => request('GET', `/leaderboard/${period}`),
+    listChallenges: () => request('GET', '/challenges'),
+    createChallenge: (input) => request('POST', '/challenges', input),
+    declineChallenge: (id) => request('POST', `/challenges/${encodeURIComponent(id)}/decline`, {}),
+    startChallenge: (id) => request('POST', `/challenges/${encodeURIComponent(id)}/start`, {}),
   };
 }

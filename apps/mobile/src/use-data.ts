@@ -24,5 +24,5 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[] = []) {
       void reload();
     }, [reload]),
   );
-  return { data, error, loading, reload };
+  return { data, error, loading, reload, setData };
 }

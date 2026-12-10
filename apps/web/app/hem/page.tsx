@@ -124,6 +124,20 @@ function Home() {
         </div>
       )}
 
+      {d.friendsActivity.length > 0 && (
+        <div className="card stack-sm">
+          <div className="row between">
+            <span className="bold">👥 Från dina vänner</span>
+            <Link href="/vanner" className="small">Vänner</Link>
+          </div>
+          {d.friendsActivity.map((x, i) => (
+            <div key={i} className="small">
+              {x.kind === 'cheer' ? '🍀' : '⚔️'} <b>{x.from.displayName || x.from.username}</b> {x.text}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="card stack-sm">
         <div className="row between">
           <span className="bold">Den här veckan</span>

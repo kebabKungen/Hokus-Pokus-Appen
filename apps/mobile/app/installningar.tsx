@@ -15,12 +15,14 @@ export default function Settings() {
   const c = useColors();
   const { data: p, error, loading, reload } = useData(() => getApi().getProfile());
   const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [target, setTarget] = useState(1.5);
   const [goal, setGoal] = useState(10);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (p) {
       setUsername(p.username);
+      setDisplayName(p.displayName ?? '');
       setTarget(p.targetScore);
       setGoal(p.dailyGoalQuestions);
     }
@@ -31,7 +33,7 @@ export default function Settings() {
   async function save() {
     setMsg(null);
     try {
-      await getApi().updateProfile({ username, targetScore: target, dailyGoalQuestions: goal });
+      await getApi().updateProfile({ username, displayName: displayName.trim(), targetScore: target, dailyGoalQuestions: goal });
       setMsg('Sparat!');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Fel');
@@ -59,6 +61,9 @@ export default function Settings() {
       <Card>
         <T bold>Användarnamn</T>
         <TextInput value={username} onChangeText={setUsername} autoCapitalize="none" style={{ borderWidth: 2, borderColor: c.border, borderRadius: 12, padding: 12, color: c.text, backgroundColor: c.surfaceMuted }} />
+        <T bold>Visningsnamn</T>
+        <T size="xs" muted>Det namn dina vänner ser.</T>
+        <TextInput value={displayName} onChangeText={setDisplayName} maxLength={40} accessibilityLabel="Visningsnamn" style={{ borderWidth: 2, borderColor: c.border, borderRadius: 12, padding: 12, color: c.text, backgroundColor: c.surfaceMuted }} />
         <T bold>Målpoäng</T>
         <View style={styles.grid}>
           {TARGETS.map((t) => <Choice key={t} label={formatHp(t)} selected={target === t} onPress={() => setTarget(t)} style={{ width: '18%' }} />)}

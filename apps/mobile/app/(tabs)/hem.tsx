@@ -93,6 +93,17 @@ export default function Home() {
           {!d.dailyChallenge.completed && <Button title="Starta" disabled={busy} onPress={() => start({ mode: 'daily_challenge' })} />}
         </Card>
       )}
+      {d.friendsActivity.length > 0 && (
+        <Card>
+          <T bold>👥 Från dina vänner</T>
+          {d.friendsActivity.map((x, i) => (
+            <T key={i} size="sm">
+              {x.kind === 'cheer' ? '🍀' : '⚔️'} {x.from.displayName || x.from.username} {x.text}
+            </T>
+          ))}
+          <Button variant="secondary" title="Till vänner" onPress={() => router.push('/vanner')} />
+        </Card>
+      )}
       <Card>
         <T bold>Den här veckan · {d.week.answers} frågor</T>
         <Row style={{ alignItems: 'flex-end', height: 80 }} gap={6}>
