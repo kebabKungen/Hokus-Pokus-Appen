@@ -53,6 +53,13 @@ describe('teman', () => {
     expectReadable({ preset: id }, 'dark');
   });
 
+  it('AMOLED har helt svart bakgrund', () => {
+    const r = colorsForAppearance({ preset: 'amoled' }, 'light');
+    expect(r.colors.bg).toBe('#000000');
+    expect(r.mode).toBe('dark');
+    expect(r.colors.surface).not.toBe('#000000');
+  });
+
   it('ljus eller mörk bakgrund avgör läget', () => {
     expect(colorsForAppearance({ preset: 'gron-svart' }, 'light').mode).toBe('dark');
     expect(colorsForAppearance({ preset: 'gron-vit' }, 'dark').mode).toBe('light');

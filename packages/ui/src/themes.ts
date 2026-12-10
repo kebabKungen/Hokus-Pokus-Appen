@@ -47,6 +47,8 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   { id: 'standard', label: 'Standard' },
   { id: 'gron-vit', label: 'Grön-vit', background: { h: 140, s: 3, v: 99 }, primary: { h: 150, s: 85, v: 52 } },
   { id: 'gron-svart', label: 'Grön-svart', background: { h: 150, s: 25, v: 7 }, primary: { h: 145, s: 75, v: 82 } },
+  // AMOLED: helt svart bakgrund, sparar batteri på OLED-skärmar.
+  { id: 'amoled', label: 'AMOLED', background: { h: 0, s: 0, v: 0 }, primary: { h: 250, s: 55, v: 100 } },
   { id: 'barnsten', label: 'Bärnsten', background: { h: 38, s: 10, v: 99 }, primary: { h: 28, s: 95, v: 72 } },
   { id: 'galax', label: 'Galax', background: { h: 245, s: 60, v: 11 }, primary: { h: 275, s: 50, v: 98 }, backdrop: GALAX_BACKDROP },
   { id: 'hav', label: 'Hav', background: { h: 200, s: 6, v: 99 }, primary: { h: 200, s: 90, v: 62 } },
