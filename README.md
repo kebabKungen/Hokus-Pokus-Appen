@@ -157,7 +157,7 @@ Skicka ut en uppdatering av ren JS/TS-kod, till exempel skärmar, teman, statist
 cd apps/mobile
 ```
 ```bash
-npx eas-cli update --channel preview --environment preview --message "Kort beskrivning"
+npx eas-cli update --channel preview --environment preview --platform android --message "Kort beskrivning"
 ```
 `--environment preview` behövs för att appen ska få rätt `EXPO_PUBLIC_*`-adresser.
 
