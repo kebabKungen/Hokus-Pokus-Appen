@@ -248,7 +248,7 @@ export class ReflectionService {
         images,
         followUp: turns,
         schema: reflectionReplySchema,
-        maxTokens: 4000,
+        maxTokens: 16000,
         subject: opts.subject,
       });
       costUsd += res.costUsd;

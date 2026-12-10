@@ -19,3 +19,12 @@ describe('router', () => {
     expect((await handleApi(ctx, { method: 'GET', path: '/dashboard', authorization: 'Bearer x' })).status).toBe(401);
   });
 });
+
+describe('sanitizeProviderMessage', () => {
+  it('tar bort nycklar och kortar texten', async () => {
+    const { sanitizeProviderMessage } = await import('./ai-practice');
+    const msg = sanitizeProviderMessage('Bad key AIzaSyA1234567890abcdefghij and AQ.Ab8RN6IAbcdefghij-klm and sk-proj-abcdefghijklmnop\n done');
+    expect(msg).toBe('Bad key [nyckel] and [nyckel] and [nyckel] done');
+    expect(sanitizeProviderMessage('x'.repeat(500))).toHaveLength(200);
+  });
+});

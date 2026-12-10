@@ -59,6 +59,9 @@ describe('nycklar och modellval', () => {
   it('väljer en rimlig förvald modell', () => {
     expect(pickDefaultModel('openai', ['gpt-6-nano', 'gpt-6-mini', 'gpt-6.2-sol'])).toBe('gpt-6.2-sol');
     expect(pickDefaultModel('google', ['gemini-4-flash-lite', 'gemini-4-pro-preview', 'gemini-4-pro'])).toBe('gemini-4-pro');
+    // Flash (gratisnivån i AI Studio) går före flaggskeppen.
+    expect(pickDefaultModel('google', ['gemini-4-argon', 'gemini-4-flash', 'gemini-4-flash-lite'])).toBe('gemini-4-flash');
+    expect(pickDefaultModel('google', ['gemini-4-argon', 'gemini-3.5-flash-preview', 'gemini-4-flash-lite'])).toBe('gemini-3.5-flash-preview');
     expect(pickDefaultModel('anthropic', ['claude-haiku-5-5', 'claude-opus-5-5'])).toBe('claude-opus-5-5');
     expect(pickDefaultModel('openai', [])).toBeNull();
   });
@@ -170,6 +173,85 @@ describe('GoogleProvider', () => {
   it('säkerhetsstopp ger refused', async () => {
     const p = new GoogleProvider({ apiKey: 'x', model: 'm', client: fake(() => ({ text: '', candidates: [{ finishReason: 'SAFETY' }] })) });
     await expect(p.generate(req)).rejects.toMatchObject({ code: 'refused' });
+  });
+
+  it('avklippt svar (MAX_TOKENS) provas igen med större gräns', async () => {
+    const limits: number[] = [];
+    const p = new GoogleProvider({
+      apiKey: 'x',
+      model: 'm',
+      client: fake((body) => {
+        const max = (body as { config: { maxOutputTokens: number } }).config.maxOutputTokens;
+        limits.push(max);
+        if (limits.length === 1) return { text: '{"reply":"Ok', candidates: [{ finishReason: 'MAX_TOKENS' }] };
+        return { text: '{"reply":"Ok","tags":[],"tip":null}', candidates: [{ finishReason: 'STOP' }] };
+      }),
+    });
+    const res = await p.generate({ ...req, maxTokens: 16000 });
+    expect(res.data.reply).toBe('Ok');
+    expect(limits).toEqual([16000, 32000]);
+  });
+
+  it('avklippt svar även vid högsta gränsen ger invalid_output', async () => {
+    let calls = 0;
+    const p = new GoogleProvider({
+      apiKey: 'x',
+      model: 'm',
+      client: fake(() => {
+        calls++;
+        return { text: '{"reply":"Ok', candidates: [{ finishReason: 'MAX_TOKENS' }] };
+      }),
+    });
+    await expect(p.generate({ ...req, maxTokens: 32000 })).rejects.toMatchObject({ code: 'invalid_output' });
+    expect(calls).toBe(1);
+  });
+
+  it('schema som modellen inte godtar provas igen med schemat i prompten', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const p = new GoogleProvider({
+      apiKey: 'x',
+      model: 'm',
+      client: fake((body) => {
+        sent.push(body as Record<string, unknown>);
+        if (sent.length === 1) {
+          throw new ApiError({ message: 'Invalid JSON payload received. Unknown name "additionalProperties" at generation_config.response_json_schema', status: 400 });
+        }
+        return { text: '{"reply":"Ok","tags":[],"tip":null}' };
+      }),
+    });
+    const res = await p.generate(req);
+    expect(res.data.reply).toBe('Ok');
+    const second = sent[1]!.config as Record<string, unknown>;
+    expect(second.responseJsonSchema).toBeUndefined();
+    expect(second.responseMimeType).toBe('application/json');
+    expect(String(second.systemInstruction)).toContain('"reply"');
+  });
+
+  it('modell som kräver betald nivå ger model_unavailable med Flash-tips', async () => {
+    const billing = new GoogleProvider({
+      apiKey: 'x',
+      model: 'gemini-4-argon',
+      client: fake(() => {
+        throw new ApiError({ message: '{"error":{"code":400,"message":"This model requires billing to be enabled.","status":"FAILED_PRECONDITION"}}', status: 400 });
+      }),
+    });
+    await expect(billing.generate(req)).rejects.toMatchObject({ code: 'model_unavailable', message: expect.stringContaining('Flash') });
+    const quota = new GoogleProvider({
+      apiKey: 'x',
+      model: 'gemini-4-argon',
+      client: fake(() => {
+        throw new ApiError({ message: 'RESOURCE_EXHAUSTED: Quota exceeded for metric generate_content_free_tier_requests, limit: 0, model: gemini-4-argon', status: 429 });
+      }),
+    });
+    await expect(quota.generate(req)).rejects.toMatchObject({ code: 'model_unavailable', message: expect.stringContaining('gemini-4-argon') });
+    const busy = new GoogleProvider({
+      apiKey: 'x',
+      model: 'm',
+      client: fake(() => {
+        throw new ApiError({ message: 'RESOURCE_EXHAUSTED: Quota exceeded, limit: 15', status: 429 });
+      }),
+    });
+    await expect(busy.generate(req)).rejects.toMatchObject({ code: 'rate_limited' });
   });
 
   it('listar Gemini-textmodeller, stabila och nyast först', async () => {

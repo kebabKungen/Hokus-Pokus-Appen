@@ -74,6 +74,7 @@ export class AIError extends Error {
       | 'refused'
       | 'contradicts_answer_key'
       | 'invalid_key'
+      | 'model_unavailable'
       | 'disabled',
     readonly retryable = false,
   ) {
