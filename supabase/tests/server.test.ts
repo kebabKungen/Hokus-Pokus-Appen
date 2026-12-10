@@ -557,6 +557,8 @@ describe('API', () => {
 
     // Förklaring av bildfrågan: bilden skickas med och cachen är egen för användarens modell och instruktion.
     const n = calls.length;
+    // Andra tester kan redan ha förklarat samma fråga (utan scope); titta bara på rader från det här anropet.
+    const t0 = (await db.query('select now() as t')).rows[0].t;
     const ex = await call<QuestionExplanation>('POST', `/sessions/${s.body.id}/explain`, { questionId: q1!.id });
     expect(ex.status).toBe(200);
     expect(calls).toHaveLength(n + 1);
@@ -564,7 +566,8 @@ describe('API', () => {
     expect(calls.at(-1)!.system).toContain(instr);
     await call('POST', `/sessions/${s.body.id}/explain`, { questionId: q1!.id });
     expect(calls).toHaveLength(n + 1);
-    const cacheRows = await db.query(`select cache_key, cost_usd from ai_evaluations where question_id = $1 and kind = 'explanation'`, [q1!.id]);
+    const cacheRows = await db.query(`select cache_key, cost_usd from ai_evaluations where question_id = $1 and kind = 'explanation' and created_at >= $2`, [q1!.id, t0]);
+    expect(cacheRows.rows.length).toBeGreaterThan(0);
     expect(cacheRows.rows.every((r) => /:[0-9a-f]{16}$/.test(r.cache_key) && Number(r.cost_usd) === 0)).toBe(true);
     // Med en annan instruktion skapas en ny förklaring.
     await call('PUT', '/ai-instructions', { instructions: 'Var mycket utförlig.' });

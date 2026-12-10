@@ -17,7 +17,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:content
       - run: pnpm typecheck
-      - run: pnpm test
+      # Databastesterna kräver Supabase och körs i jobbet database.
+      - run: pnpm turbo run test --filter=!@hpq/db-tests
       - run: pnpm --filter @hpq/web build
 
   database:

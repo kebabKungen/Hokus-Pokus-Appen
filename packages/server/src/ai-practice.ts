@@ -6,18 +6,12 @@ import {
   pickDefaultModel,
   QuestionGenerationService,
   type AiGeneratableSection,
-} from "@hpq/ai";
-import {
-  AI_INSTRUCTIONS_MAX,
-  AI_KEY_HINTS,
-  AI_PROVIDER_LABELS,
-  AI_PROVIDERS,
-  type AiProviderId,
-} from "@hpq/types";
-import { createHash } from "node:crypto";
-import { z } from "zod";
-import { fetchAll, HttpError, type ServerContext } from "./context";
-import { open, seal } from "./secrets";
+} from '@hpq/ai';
+import { AI_INSTRUCTIONS_MAX, AI_KEY_HINTS, AI_PROVIDER_LABELS, AI_PROVIDERS, type AiProviderId } from '@hpq/types';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { fetchAll, HttpError, type ServerContext } from './context';
+import { open, seal } from './secrets';
 
 /**
  * Egen AI-nyckel och AI-övning.
@@ -30,38 +24,32 @@ import { open, seal } from "./secrets";
 
 export const saveAiKeySchema = z
   .object({
-    provider: z.enum(AI_PROVIDERS).default("anthropic"),
-    apiKey: z.string().trim().min(20, "Nyckeln är för kort").max(300),
+    provider: z.enum(AI_PROVIDERS).default('anthropic'),
+    apiKey: z.string().trim().min(20, 'Nyckeln är för kort').max(300),
     model: z.string().trim().min(1).max(100).optional(),
   })
   .superRefine((v, c) => {
     if (!AI_KEY_PATTERNS[v.provider].test(v.apiKey)) {
       c.addIssue({
-        code: "custom",
-        path: ["apiKey"],
+        code: 'custom',
+        path: ['apiKey'],
         message: `Det ser inte ut som en nyckel för ${AI_PROVIDER_LABELS[v.provider]} (den börjar med ${AI_KEY_HINTS[v.provider].prefix})`,
       });
     }
   });
 
-export const setAiModelSchema = z.object({
-  model: z.string().trim().min(1).max(100),
-});
+export const setAiModelSchema = z.object({ model: z.string().trim().min(1).max(100) });
 export const saveAiInstructionsSchema = z.object({
-  instructions: z
-    .string()
-    .max(AI_INSTRUCTIONS_MAX, `Högst ${AI_INSTRUCTIONS_MAX} tecken`),
+  instructions: z.string().max(AI_INSTRUCTIONS_MAX, `Högst ${AI_INSTRUCTIONS_MAX} tecken`),
 });
 
 export const generateAiQuestionsSchema = z.object({
   section: z.enum(AI_GENERATABLE_SECTIONS),
   count: z.number().int().min(1).max(5).default(5),
-  difficulty: z.enum(["easy", "medium", "hard"]).nullable().optional(),
+  difficulty: z.enum(['easy', 'medium', 'hard']).nullable().optional(),
 });
 
-export const reportAiQuestionSchema = z.object({
-  reason: z.string().trim().max(500).optional(),
-});
+export const reportAiQuestionSchema = z.object({ reason: z.string().trim().max(500).optional() });
 
 export interface AiKeyStatus {
   /** Servern kan ta emot egna nycklar (krypteringsnyckel finns). */
@@ -103,11 +91,8 @@ const recentGenerations = new Map<string, number[]>();
  * Returnerar en funktion som lämnar tillbaka platsen om genereringen misslyckas.
  */
 function checkGenerationRate(userId: string, now: number): () => void {
-  const list = (recentGenerations.get(userId) ?? []).filter(
-    (t) => now - t < 60_000,
-  );
-  if (list.length >= GENERATIONS_PER_MINUTE)
-    throw new HttpError(429, "Vänta en stund innan du skapar fler uppgifter");
+  const list = (recentGenerations.get(userId) ?? []).filter((t) => now - t < 60_000);
+  if (list.length >= GENERATIONS_PER_MINUTE) throw new HttpError(429, 'Vänta en stund innan du skapar fler uppgifter');
   list.push(now);
   recentGenerations.set(userId, list);
   return () => {
@@ -117,58 +102,33 @@ function checkGenerationRate(userId: string, now: number): () => void {
   };
 }
 
-export async function getAiKeyStatus(
-  ctx: ServerContext,
-  userId: string,
-): Promise<AiKeyStatus> {
-  const { data } = await ctx.db
-    .from("user_ai_keys")
-    .select("provider, model, last4")
-    .eq("user_id", userId)
-    .maybeSingle();
+export async function getAiKeyStatus(ctx: ServerContext, userId: string): Promise<AiKeyStatus> {
+  const { data } = await ctx.db.from('user_ai_keys').select('provider, model, last4').eq('user_id', userId).maybeSingle();
   return {
     available: !!ctx.userKeySecret && !!ctx.userAiProvider,
     configured: !!data,
     provider: data ? (data.provider as AiProviderId) : null,
-    model: data
-      ? (data.model ?? defaultModelFor(data.provider as AiProviderId))
-      : null,
+    model: data ? (data.model ?? defaultModelFor(data.provider as AiProviderId)) : null,
     last4: data?.last4 ?? null,
   };
 }
 
-export async function saveAiKey(
-  ctx: ServerContext,
-  userId: string,
-  input: z.infer<typeof saveAiKeySchema>,
-): Promise<AiKeyStatus> {
-  if (!ctx.userKeySecret || !ctx.userAiProvider)
-    throw new HttpError(503, "Egna AI-nycklar är inte aktiverade på servern");
+export async function saveAiKey(ctx: ServerContext, userId: string, input: z.infer<typeof saveAiKeySchema>): Promise<AiKeyStatus> {
+  if (!ctx.userKeySecret || !ctx.userAiProvider) throw new HttpError(503, 'Egna AI-nycklar är inte aktiverade på servern');
   const label = AI_PROVIDER_LABELS[input.provider];
   let models: string[];
   try {
     // Listan över modeller kostar inga tokens och visar samtidigt att nyckeln fungerar.
-    models = await ctx
-      .userAiProvider(input.provider, input.apiKey, input.model ?? "")
-      .listModels();
+    models = await ctx.userAiProvider(input.provider, input.apiKey, input.model ?? '').listModels();
   } catch (err) {
-    if (err instanceof AIError && err.code === "invalid_key")
-      throw new HttpError(
-        400,
-        `${label} godtog inte nyckeln. Kontrollera att den är rätt kopierad.`,
-      );
-    throw new HttpError(
-      502,
-      "Kunde inte kontrollera nyckeln just nu. Försök igen om en stund.",
-    );
+    if (err instanceof AIError && err.code === 'invalid_key') throw new HttpError(400, `${label} godtog inte nyckeln. Kontrollera att den är rätt kopierad.`);
+    throw new HttpError(502, 'Kunde inte kontrollera nyckeln just nu. Försök igen om en stund.');
   }
   const model = input.model ?? pickDefaultModel(input.provider, models);
-  if (!model)
-    throw new HttpError(400, `Nyckeln når inga textmodeller hos ${label}.`);
-  if (models.length > 0 && !models.includes(model))
-    throw new HttpError(400, `Modellen ${model} finns inte för nyckeln.`);
+  if (!model) throw new HttpError(400, `Nyckeln når inga textmodeller hos ${label}.`);
+  if (models.length > 0 && !models.includes(model)) throw new HttpError(400, `Modellen ${model} finns inte för nyckeln.`);
   const sealed = seal(ctx.userKeySecret, input.apiKey, aad(userId));
-  const { error } = await ctx.db.from("user_ai_keys").upsert({
+  const { error } = await ctx.db.from('user_ai_keys').upsert({
     user_id: userId,
     provider: input.provider,
     model,
@@ -176,21 +136,18 @@ export async function saveAiKey(
     last4: input.apiKey.slice(-4),
     updated_at: ctx.now().toISOString(),
   });
-  if (error) throw new HttpError(500, "Kunde inte spara nyckeln");
+  if (error) throw new HttpError(500, 'Kunde inte spara nyckeln');
   return getAiKeyStatus(ctx, userId);
 }
 
-export async function deleteAiKey(
-  ctx: ServerContext,
-  userId: string,
-): Promise<AiKeyStatus> {
-  await ctx.db.from("user_ai_keys").delete().eq("user_id", userId);
+export async function deleteAiKey(ctx: ServerContext, userId: string): Promise<AiKeyStatus> {
+  await ctx.db.from('user_ai_keys').delete().eq('user_id', userId);
   return getAiKeyStatus(ctx, userId);
 }
 
 /** Förval om en äldre nyckel saknar sparad modell (före issue #2 fanns bara Claude). */
 function defaultModelFor(provider: AiProviderId): string | null {
-  return provider === "anthropic" ? "claude-opus-5-5" : null;
+  return provider === 'anthropic' ? 'claude-opus-5-5' : null;
 }
 
 interface UserAi {
@@ -200,36 +157,19 @@ interface UserAi {
   apiKey: string;
 }
 
-async function loadUserAi(
-  ctx: ServerContext,
-  userId: string,
-): Promise<UserAi | null> {
+async function loadUserAi(ctx: ServerContext, userId: string): Promise<UserAi | null> {
   if (!ctx.userKeySecret || !ctx.userAiProvider) return null;
-  const { data } = await ctx.db
-    .from("user_ai_keys")
-    .select("provider, model, ciphertext, iv, tag")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { data } = await ctx.db.from('user_ai_keys').select('provider, model, ciphertext, iv, tag').eq('user_id', userId).maybeSingle();
   if (!data) return null;
   const provider = data.provider as AiProviderId;
   const model = data.model ?? defaultModelFor(provider);
   if (!model) return null;
   const apiKey = open(ctx.userKeySecret, data, aad(userId));
-  return {
-    client: new AIClient(ctx.userAiProvider(provider, apiKey, model), {
-      maxRetries: 1,
-    }),
-    provider,
-    model,
-    apiKey,
-  };
+  return { client: new AIClient(ctx.userAiProvider(provider, apiKey, model), { maxRetries: 1 }), provider, model, apiKey };
 }
 
 /** AI-klient med användarens egen nyckel, eller null om ingen nyckel finns. */
-export async function userAiClient(
-  ctx: ServerContext,
-  userId: string,
-): Promise<AIClient | null> {
+export async function userAiClient(ctx: ServerContext, userId: string): Promise<AIClient | null> {
   return (await loadUserAi(ctx, userId))?.client ?? null;
 }
 
@@ -241,77 +181,42 @@ export async function userAiClient(
 export async function resolveAi(
   ctx: ServerContext,
   userId: string,
-): Promise<{
-  client: AIClient;
-  own: boolean;
-  instructions: string;
-  scope: string | null;
-  source: string;
-} | null> {
+): Promise<{ client: AIClient; own: boolean; instructions: string; scope: string | null; source: string } | null> {
   const instructions = await getAiInstructions(ctx, userId);
   const own = ctx.ai ? null : await loadUserAi(ctx, userId);
   const client = ctx.ai ?? own?.client;
   if (!client) return null;
-  const parts = [
-    own ? `${own.provider}/${own.model}` : null,
-    instructions || null,
-  ].filter(Boolean);
-  const scope = parts.length
-    ? createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16)
-    : null;
-  return {
-    client,
-    own: !!own,
-    instructions,
-    scope,
-    source: own ? `${own.provider}/${own.model}` : "server",
-  };
+  const parts = [own ? `${own.provider}/${own.model}` : null, instructions || null].filter(Boolean);
+  const scope = parts.length ? createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 16) : null;
+  return { client, own: !!own, instructions, scope, source: own ? `${own.provider}/${own.model}` : 'server' };
 }
 
 /** Modeller som den sparade nyckeln når. */
-export async function listAiModels(
-  ctx: ServerContext,
-  userId: string,
-): Promise<AiModelList> {
+export async function listAiModels(ctx: ServerContext, userId: string): Promise<AiModelList> {
   const ai = await loadUserAi(ctx, userId);
-  if (!ai || !ctx.userAiProvider)
-    throw new HttpError(404, "Ingen AI-nyckel är sparad");
+  if (!ai || !ctx.userAiProvider) throw new HttpError(404, 'Ingen AI-nyckel är sparad');
   try {
-    const models = await ctx
-      .userAiProvider(ai.provider, ai.apiKey, ai.model)
-      .listModels();
+    const models = await ctx.userAiProvider(ai.provider, ai.apiKey, ai.model).listModels();
     return { provider: ai.provider, current: ai.model, models };
   } catch (err) {
     aiErrorToHttp(err, undefined, `${ai.provider}/${ai.model}`);
   }
 }
 
-export async function setAiModel(
-  ctx: ServerContext,
-  userId: string,
-  input: z.infer<typeof setAiModelSchema>,
-): Promise<AiKeyStatus> {
+export async function setAiModel(ctx: ServerContext, userId: string, input: z.infer<typeof setAiModelSchema>): Promise<AiKeyStatus> {
   const { models } = await listAiModels(ctx, userId);
-  if (!models.includes(input.model))
-    throw new HttpError(400, `Modellen ${input.model} finns inte för nyckeln.`);
+  if (!models.includes(input.model)) throw new HttpError(400, `Modellen ${input.model} finns inte för nyckeln.`);
   const { error } = await ctx.db
-    .from("user_ai_keys")
+    .from('user_ai_keys')
     .update({ model: input.model, updated_at: ctx.now().toISOString() })
-    .eq("user_id", userId);
-  if (error) throw new HttpError(500, "Kunde inte spara modellen");
+    .eq('user_id', userId);
+  if (error) throw new HttpError(500, 'Kunde inte spara modellen');
   return getAiKeyStatus(ctx, userId);
 }
 
-export async function getAiInstructions(
-  ctx: ServerContext,
-  userId: string,
-): Promise<string> {
-  const { data } = await ctx.db
-    .from("user_ai_settings")
-    .select("instructions")
-    .eq("user_id", userId)
-    .maybeSingle();
-  return data?.instructions ?? "";
+export async function getAiInstructions(ctx: ServerContext, userId: string): Promise<string> {
+  const { data } = await ctx.db.from('user_ai_settings').select('instructions').eq('user_id', userId).maybeSingle();
+  return data?.instructions ?? '';
 }
 
 export async function saveAiInstructions(
@@ -321,106 +226,56 @@ export async function saveAiInstructions(
 ): Promise<{ instructions: string }> {
   const instructions = input.instructions.trim();
   const { error } = await ctx.db
-    .from("user_ai_settings")
-    .upsert({
-      user_id: userId,
-      instructions,
-      updated_at: ctx.now().toISOString(),
-    });
-  if (error) throw new HttpError(500, "Kunde inte spara instruktionen");
+    .from('user_ai_settings')
+    .upsert({ user_id: userId, instructions, updated_at: ctx.now().toISOString() });
+  if (error) throw new HttpError(500, 'Kunde inte spara instruktionen');
   return { instructions };
 }
 
-async function countBySection(
-  ctx: ServerContext,
-  userId: string,
-): Promise<Record<AiGeneratableSection, number>> {
+async function countBySection(ctx: ServerContext, userId: string): Promise<Record<AiGeneratableSection, number>> {
   const rows = await fetchAll((from, to) =>
     ctx.db
-      .from("questions")
-      .select("section")
-      .eq("owner_user_id", userId)
-      .eq("is_active", true)
+      .from('questions')
+      .select('section')
+      .eq('owner_user_id', userId)
+      .eq('is_active', true)
       .range(from, to),
   );
-  const out = Object.fromEntries(
-    AI_GENERATABLE_SECTIONS.map((s) => [s, 0]),
-  ) as Record<AiGeneratableSection, number>;
-  for (const r of rows)
-    if (r.section in out) out[r.section as AiGeneratableSection]++;
+  const out = Object.fromEntries(AI_GENERATABLE_SECTIONS.map((s) => [s, 0])) as Record<AiGeneratableSection, number>;
+  for (const r of rows) if (r.section in out) out[r.section as AiGeneratableSection]++;
   return out;
 }
 
-export async function aiQuestionOverview(
-  ctx: ServerContext,
-  userId: string,
-): Promise<AiQuestionOverview> {
+export async function aiQuestionOverview(ctx: ServerContext, userId: string): Promise<AiQuestionOverview> {
   const bySection = await countBySection(ctx, userId);
-  return {
-    sections: AI_GENERATABLE_SECTIONS,
-    bySection,
-    total: Object.values(bySection).reduce((a, b) => a + b, 0),
-  };
+  return { sections: AI_GENERATABLE_SECTIONS, bySection, total: Object.values(bySection).reduce((a, b) => a + b, 0) };
 }
 
 /** Gemensam översättning av AI-fel till HTTP-svar med begriplig text. */
 /** Tar bort sådant som liknar API-nycklar och kortar texten, så att den kan visas och loggas. */
 export function sanitizeProviderMessage(message: string, max = 200): string {
   const clean = message
-    .replace(/AIza[\w-]{10,}/g, "[nyckel]")
-    .replace(/AQ\.[\w.-]{10,}/g, "[nyckel]")
-    .replace(/sk-[\w-]{10,}/g, "[nyckel]")
-    .replace(/\s+/g, " ")
+    .replace(/AIza[\w-]{10,}/g, '[nyckel]')
+    .replace(/AQ\.[\w.-]{10,}/g, '[nyckel]')
+    .replace(/sk-[\w-]{10,}/g, '[nyckel]')
+    .replace(/\s+/g, ' ')
     .trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-export function aiErrorToHttp(
-  err: unknown,
-  fallback = "AI:n kunde inte svara just nu. Försök igen.",
-  source?: string,
-): never {
+export function aiErrorToHttp(err: unknown, fallback = 'AI:n kunde inte svara just nu. Försök igen.', source?: string): never {
   if (err instanceof AIError) {
     // Loggas utan nyckel, prompt eller användardata så att felet syns i serverloggen.
-    console.error("[ai-fel]", {
-      source: source ?? "okänd",
-      code: err.code,
-      message: sanitizeProviderMessage(err.message, 500),
-    });
-    if (err.code === "invalid_key")
-      throw new HttpError(
-        400,
-        "Din AI-nyckel godtas inte längre. Spara en ny under Inställningar.",
-        { code: err.code },
-      );
-    if (err.code === "model_unavailable")
-      throw new HttpError(400, err.message, { code: err.code });
-    if (err.code === "rate_limited")
-      throw new HttpError(429, `${err.message}. Försök igen om en stund.`, {
-        code: err.code,
-      });
-    if (err.code === "budget_exceeded")
-      throw new HttpError(429, err.message, { code: err.code });
-    if (err.code === "disabled")
-      throw new HttpError(503, err.message, { code: err.code });
-    if (err.code === "contradicts_answer_key")
-      throw new HttpError(
-        502,
-        "AI:n gav ett svar som inte stämde med facit, så det visas inte. Försök igen.",
-        { code: err.code },
-      );
-    if (err.code === "refused")
-      throw new HttpError(
-        502,
-        "AI:n avböjde att svara. Försök formulera dig annorlunda.",
-        { code: err.code },
-      );
+    console.error('[ai-fel]', { source: source ?? 'okänd', code: err.code, message: sanitizeProviderMessage(err.message, 500) });
+    if (err.code === 'invalid_key') throw new HttpError(400, 'Din AI-nyckel godtas inte längre. Spara en ny under Inställningar.', { code: err.code });
+    if (err.code === 'model_unavailable') throw new HttpError(400, err.message, { code: err.code });
+    if (err.code === 'rate_limited') throw new HttpError(429, `${err.message}. Försök igen om en stund.`, { code: err.code });
+    if (err.code === 'budget_exceeded') throw new HttpError(429, err.message, { code: err.code });
+    if (err.code === 'disabled') throw new HttpError(503, err.message, { code: err.code });
+    if (err.code === 'contradicts_answer_key') throw new HttpError(502, 'AI:n gav ett svar som inte stämde med facit, så det visas inte. Försök igen.', { code: err.code });
+    if (err.code === 'refused') throw new HttpError(502, 'AI:n avböjde att svara. Försök formulera dig annorlunda.', { code: err.code });
     const reason = sanitizeProviderMessage(err.message);
-    throw new HttpError(
-      502,
-      reason ? `${fallback} Orsak: ${reason}` : fallback,
-      { code: err.code },
-    );
+    throw new HttpError(502, reason ? `${fallback} Orsak: ${reason}` : fallback, { code: err.code });
   }
   throw err;
 }
@@ -431,104 +286,85 @@ export async function generateAiQuestions(
   input: z.infer<typeof generateAiQuestionsSchema>,
 ): Promise<GenerateAiQuestionsResult> {
   const ai = await userAiClient(ctx, userId);
-  if (!ai)
-    throw new HttpError(
-      400,
-      "Lägg in din egen AI-nyckel under Inställningar först",
-    );
+  if (!ai) throw new HttpError(400, 'Lägg in din egen AI-nyckel under Inställningar först');
   const instructions = await getAiInstructions(ctx, userId);
   const release = checkGenerationRate(userId, ctx.now().getTime());
 
   // Undvik dubbletter: skicka början på användarens senaste uppgifter i delprovet.
   const { data: existing } = await ctx.db
-    .from("questions")
-    .select("stem")
-    .eq("owner_user_id", userId)
-    .eq("section", input.section)
-    .order("created_at", { ascending: false })
+    .from('questions')
+    .select('stem')
+    .eq('owner_user_id', userId)
+    .eq('section', input.section)
+    .order('created_at', { ascending: false })
     .limit(40);
-  const avoid = (existing ?? []).map((q) =>
-    q.stem.replace(/\s+/g, " ").slice(0, 120),
-  );
+  const avoid = (existing ?? []).map((q) => q.stem.replace(/\s+/g, ' ').slice(0, 120));
 
   let result;
   try {
     result = await new QuestionGenerationService(ai).generate(
-      {
-        section: input.section,
-        count: input.count,
-        difficulty: input.difficulty ?? null,
-        avoid,
-      },
+      { section: input.section, count: input.count, difficulty: input.difficulty ?? null, avoid },
       userId,
       instructions,
     );
   } catch (err) {
     release();
-    aiErrorToHttp(err, "AI:n kunde inte skapa uppgifter just nu. Försök igen.");
+    aiErrorToHttp(err, 'AI:n kunde inte skapa uppgifter just nu. Försök igen.');
   }
 
   const seen = new Set(avoid.map((s) => s.toLowerCase()));
   let created = 0;
   let saveFailures = 0;
   for (const q of result.accepted) {
-    const norm = q.stem.replace(/\s+/g, " ").slice(0, 120).toLowerCase();
+    const norm = q.stem.replace(/\s+/g, ' ').slice(0, 120).toLowerCase();
     if (seen.has(norm)) continue;
     seen.add(norm);
     const { data: row, error } = await ctx.db
-      .from("questions")
+      .from('questions')
       .insert({
         section: input.section,
         stem: q.stem,
         statements: q.statements.length ? q.statements : null,
         difficulty: q.difficulty,
-        provenance: "AI_GENERATED",
-        rights_status: "own",
+        provenance: 'AI_GENERATED',
+        rights_status: 'own',
         owner_user_id: userId,
-        source_note: "AI-genererad uppgift (din egen AI-nyckel)",
+        source_note: 'AI-genererad uppgift (din egen AI-nyckel)',
       })
-      .select("id")
+      .select('id')
       .single();
     if (error || !row) {
       saveFailures++;
       continue;
     }
     const { data: opts, error: oErr } = await ctx.db
-      .from("question_options")
-      .insert(
-        q.options.map((o, i) => ({
-          question_id: row.id,
-          label: o.label,
-          text: o.text,
-          position: i,
-        })),
-      )
-      .select("id, label");
+      .from('question_options')
+      .insert(q.options.map((o, i) => ({ question_id: row.id, label: o.label, text: o.text, position: i })))
+      .select('id, label');
     const correct = opts?.find((o) => o.label === q.correctOptionLabel);
     if (oErr || !correct) {
-      await ctx.db.from("questions").delete().eq("id", row.id);
+      await ctx.db.from('questions').delete().eq('id', row.id);
       saveFailures++;
       continue;
     }
-    const { error: kErr } = await ctx.db.from("answer_keys").insert({
+    const { error: kErr } = await ctx.db.from('answer_keys').insert({
       question_id: row.id,
       question_version: 1,
       correct_option_id: correct.id,
-      source: "ai_generated",
+      source: 'ai_generated',
       notes: q.explanation,
     });
     if (kErr) {
-      await ctx.db.from("questions").delete().eq("id", row.id);
+      await ctx.db.from('questions').delete().eq('id', row.id);
       saveFailures++;
       continue;
     }
     created++;
   }
   // Sparades inget alls trots godkända uppgifter är det ett serverfel, inte ett AI-fel.
-  if (created === 0 && saveFailures > 0)
-    throw new HttpError(500, "Kunde inte spara uppgifterna. Försök igen.");
+  if (created === 0 && saveFailures > 0) throw new HttpError(500, 'Kunde inte spara uppgifterna. Försök igen.');
   const reasons = result.rejected.map((r) => r.reason);
-  if (saveFailures > 0) reasons.push("kunde inte sparas");
+  if (saveFailures > 0) reasons.push('kunde inte sparas');
   return {
     created,
     rejected: result.rejected.length + saveFailures,
@@ -544,30 +380,13 @@ export async function reportAiQuestion(
   questionId: string,
   input: z.infer<typeof reportAiQuestionSchema>,
 ): Promise<{ ok: true }> {
-  const { data: q } = await ctx.db
-    .from("questions")
-    .select("id")
-    .eq("id", questionId)
-    .eq("owner_user_id", userId)
-    .maybeSingle();
-  if (!q) throw new HttpError(404, "Uppgiften hittades inte");
+  const { data: q } = await ctx.db.from('questions').select('id').eq('id', questionId).eq('owner_user_id', userId).maybeSingle();
+  if (!q) throw new HttpError(404, 'Uppgiften hittades inte');
   const { error: rErr } = await ctx.db
-    .from("ai_question_reports")
-    .upsert(
-      {
-        user_id: userId,
-        question_id: questionId,
-        reason: input.reason ?? null,
-      },
-      { onConflict: "user_id,question_id" },
-    );
-  if (rErr) throw new HttpError(500, "Kunde inte spara rapporten");
-  const { error: uErr } = await ctx.db
-    .from("questions")
-    .update({ is_active: false })
-    .eq("id", questionId)
-    .eq("owner_user_id", userId);
-  if (uErr)
-    throw new HttpError(500, "Kunde inte ta bort uppgiften ur övningen");
+    .from('ai_question_reports')
+    .upsert({ user_id: userId, question_id: questionId, reason: input.reason ?? null }, { onConflict: 'user_id,question_id' });
+  if (rErr) throw new HttpError(500, 'Kunde inte spara rapporten');
+  const { error: uErr } = await ctx.db.from('questions').update({ is_active: false }).eq('id', questionId).eq('owner_user_id', userId);
+  if (uErr) throw new HttpError(500, 'Kunde inte ta bort uppgiften ur övningen');
   return { ok: true };
 }
