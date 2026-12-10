@@ -82,6 +82,8 @@ export const sessionPayloadSchema = z.object({
     .optional(),
   /** Sant när alla valda frågor redan besvarats nyligen (frågebanken räcker inte längre). */
   bankExhausted: z.boolean().optional(),
+  /** Adaptiv svårighet per delprov (issue #9): frågorna valdes lättare, normala eller svårare. */
+  adaptive: z.record(z.string(), z.enum(['easier', 'normal', 'harder'])).optional(),
 });
 export type SessionPayload = z.infer<typeof sessionPayloadSchema>;
 

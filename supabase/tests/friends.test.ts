@@ -275,3 +275,37 @@ describe('utseende (issue #7)', () => {
     expect((await as<{ appearance: unknown }>(a, 'PATCH', '/profile', { appearance: null })).body.appearance).toBeNull();
   });
 });
+
+describe('adaptiv träning (issue #9)', () => {
+  it('pass anpassas efter nivån i delprov med egna svar, men inte vid vald svårighet', async () => {
+    const [a] = users as [User];
+    // A har svarat och avslutat pass i testerna ovan, så ett estimat finns.
+    const answered = (
+      await db.query(
+        `select distinct section from practice_answers pa join practice_sessions ps on ps.id = pa.session_id where pa.user_id = $1 and ps.mode <> 'ai_practice'`,
+        [a.id],
+      )
+    ).rows.map((r) => r.section as string);
+    expect(answered.length).toBeGreaterThan(0);
+    const quick = await as<SessionPayload>(a, 'POST', '/sessions', { mode: 'quick', questionCount: 5 });
+    expect(quick.status).toBe(200);
+    expect(quick.body.adaptive).toBeDefined();
+    const levels = Object.entries(quick.body.adaptive!);
+    expect(levels.length).toBeGreaterThan(0);
+    for (const [section, level] of levels) {
+      expect(answered).toContain(section);
+      expect(['easier', 'normal', 'harder']).toContain(level);
+    }
+    // Sparas och visas igen när passet hämtas.
+    expect((await as<SessionPayload>(a, 'GET', `/sessions/${quick.body.id}`)).body.adaptive).toEqual(quick.body.adaptive);
+    // Egen svårighetsgrad och repetition är inte adaptiva.
+    expect((await as<SessionPayload>(a, 'POST', '/sessions', { mode: 'quick', questionCount: 5, difficulty: 'easy' })).body.adaptive).toBeUndefined();
+    // En ny användare utan svar får vanligt urval.
+    const fresh = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
+    const { data } = await fresh.auth.signUp({ email: `test-srv-friend-ny-${Date.now()}@example.com`, password: 'hemligt-lösenord-123' });
+    const n: User = { id: data.user!.id, token: data.session!.access_token, username: 'ny' };
+    const s = await as<SessionPayload>(n, 'POST', '/sessions', { mode: 'quick', questionCount: 5 });
+    expect(s.status).toBe(200);
+    expect(s.body.adaptive).toBeUndefined();
+  });
+});

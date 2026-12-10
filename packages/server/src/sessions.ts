@@ -15,13 +15,18 @@ import {
   type SubmitAnswersResult,
 } from '@hpq/types';
 import {
+  adaptiveLevel,
   buildExamPlan,
   rawScores,
   selectDailyChallenge,
   selectQuestionsDetailed,
   summarizeBySection,
   timeLimitFor,
+  type AdaptiveInput,
+  type AdaptiveLevel,
   type ExamPassInfo,
+  type HistoryEntry,
+  type PoolItem,
 } from '@hpq/question-engine';
 import { localDateKey, xpForAnswer, xpForSession, type XpReason } from '@hpq/gamification';
 import { computeOfficialResult, createRng, isCompletePart, fnv1a, type NormTable } from '@hpq/scoring';
@@ -29,7 +34,7 @@ import { targetedWeights, type SectionSignal } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
 import { challengeQuestionIds } from './challenges';
 import { loadAnswerKeys, loadOwnAiPool, loadPool, loadQuestions } from './content';
-import { latestEstimateRow, recomputeEstimate, rowSections } from './estimates';
+import { computeEstimate, latestEstimateRow, loadItemParams, recomputeEstimate, rowSections } from './estimates';
 import {
   awardXp,
   loadProfileRow,
@@ -57,7 +62,11 @@ type SessionRow = {
   daily_challenge_date: string | null;
 };
 
-type StoredConfig = SessionConfig & { passes?: ExamPassInfo[]; bankExhausted?: boolean };
+type StoredConfig = SessionConfig & {
+  passes?: ExamPassInfo[];
+  bankExhausted?: boolean;
+  adaptive?: Partial<Record<SectionCode, AdaptiveLevel>>;
+};
 
 async function loadSessionRow(ctx: ServerContext, userId: string, id: string): Promise<SessionRow> {
   const { data, error } = await ctx.db
@@ -159,6 +168,42 @@ async function dailyChallengeIds(ctx: ServerContext, date: string): Promise<stri
   return stored?.question_ids ?? ids;
 }
 
+/** Lägen där frågorna anpassas efter användarens nivå (issue #9). */
+const ADAPTIVE_MODES = new Set(['quick', 'targeted', 'timed']);
+
+/**
+ * Underlag för adaptivt urval: förmåga per delprov från HP-modellen (räknas på alla svar hittills,
+ * så att den aldrig är inaktuell), nivå från de senaste svaren och frågornas kalibrerade svårighet.
+ * Delprov utan egna svar väljs som förut.
+ */
+async function adaptiveInput(
+  ctx: ServerContext,
+  userId: string,
+  pool: PoolItem[],
+  history: HistoryEntry[],
+  sections: SectionCode[],
+): Promise<AdaptiveInput | undefined> {
+  if (history.length === 0) return undefined;
+  const est = (await computeEstimate(ctx, userId)).sections;
+  const sectionOf = new Map(pool.map((q) => [q.id, q.section]));
+  const recent: Partial<Record<SectionCode, boolean[]>> = {};
+  for (const h of [...history].sort((a, b) => a.answeredAt.localeCompare(b.answeredAt))) {
+    const s = sectionOf.get(h.questionId);
+    if (s) (recent[s] ??= []).push(h.isCorrect);
+  }
+  const theta: AdaptiveInput['theta'] = {};
+  const level: AdaptiveInput['level'] = {};
+  for (const s of sections) {
+    const e = est[s];
+    if (!e || e.answers === 0 || !Number.isFinite(e.thetaMean)) continue;
+    theta[s] = e.thetaMean;
+    level[s] = adaptiveLevel(recent[s] ?? []);
+  }
+  if (Object.keys(theta).length === 0) return undefined;
+  const params = await loadItemParams(ctx, pool.map((q) => q.id));
+  return { theta, level, itemB: new Map([...params].map(([id, p]) => [id, p.b])) };
+}
+
 export async function createSession(ctx: ServerContext, userId: string, input: CreateSessionInput): Promise<SessionPayload> {
   if (input.clientSessionId) {
     const { data } = await ctx.db
@@ -179,6 +224,7 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
   let passes: ExamPassInfo[] | undefined;
   let dailyDate: string | null = null;
   let bankExhausted = false;
+  let adaptive: AdaptiveInput | undefined;
 
   switch (input.mode) {
     case 'full_exam': {
@@ -231,6 +277,8 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
         if (pool.length === 0) throw new HttpError(400, 'Du har inga felsvar att repetera i valda delprov. Bra jobbat!');
       }
       const weights = input.mode === 'targeted' ? targetedWeights(await sectionSignals(ctx, userId)) : undefined;
+      // Adaptiv svårighet, utom när användaren själv valt svårighetsgrad.
+      if (ADAPTIVE_MODES.has(input.mode) && !input.difficulty) adaptive = await adaptiveInput(ctx, userId, pool, history, sections);
       const picked = selectQuestionsDetailed({
         pool,
         sections,
@@ -240,6 +288,7 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
         rng: createRng(fnv1a(`${userId}:${ctx.now().toISOString()}`)),
         weights,
         difficulty: input.difficulty ?? null,
+        adaptive,
       });
       const ids = picked.ids;
       bankExhausted = picked.exhausted && input.mode !== 'review';
@@ -264,6 +313,7 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
     }),
     passes,
     ...(bankExhausted ? { bankExhausted } : {}),
+    ...(adaptive ? { adaptive: adaptive.level } : {}),
   };
   const { data, error } = await ctx.db
     .from('practice_sessions')
@@ -316,7 +366,7 @@ export async function getSession(ctx: ServerContext, userId: string, id: string)
     .from('practice_answers')
     .select('question_id, selected_option_id')
     .eq('session_id', id);
-  const { passes, bankExhausted, ...config } = row.config as StoredConfig;
+  const { passes, bankExhausted, adaptive, ...config } = row.config as StoredConfig;
   return {
     id: row.id,
     mode: row.mode as SessionPayload['mode'],
@@ -329,6 +379,7 @@ export async function getSession(ctx: ServerContext, userId: string, id: string)
     answered: Object.fromEntries((answers ?? []).map((a) => [a.question_id, { selectedOptionId: a.selected_option_id }])),
     passes,
     ...(bankExhausted ? { bankExhausted } : {}),
+    ...(adaptive ? { adaptive } : {}),
   };
 }
 

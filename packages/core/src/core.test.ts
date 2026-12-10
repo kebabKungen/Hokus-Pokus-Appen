@@ -3,7 +3,7 @@ import type { AnswerEvent } from '@hpq/types';
 import { ruleBasedEngine, strengthsAndWeaknesses, targetedWeights, type SectionSignal } from './recommendations';
 import { AnswerOutbox, MemoryStore, uuid } from './outbox';
 import { createApiClient, OfflineError, ApiRequestError } from './api-client';
-import { progressToTarget } from './summary';
+import { adaptiveSummary, progressToTarget } from './summary';
 
 const now = new Date('2026-12-09T10:00:00Z');
 const sig = (section: SectionSignal['section'], answered: number, acc: number, trend: number | null = null, last = '2026-12-08T10:00:00Z'): SectionSignal => ({
@@ -104,5 +104,14 @@ describe('summary', () => {
   it('framsteg mot mål', () => {
     expect(progressToTarget(0.8, 1.6)).toBe(0.5);
     expect(progressToTarget(2, 1.6)).toBe(1);
+  });
+});
+
+describe('adaptiveSummary (issue #9)', () => {
+  it('beskriver anpassningen kort', () => {
+    expect(adaptiveSummary(undefined)).toBeNull();
+    expect(adaptiveSummary({})).toBeNull();
+    expect(adaptiveSummary({ ORD: 'normal' })).toBe('Anpassat efter din nivå');
+    expect(adaptiveSummary({ ORD: 'harder', NOG: 'easier', XYZ: 'normal' })).toBe('Anpassat efter din nivå · svårare: ORD · lättare: NOG');
   });
 });

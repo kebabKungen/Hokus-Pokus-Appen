@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MASCOT_LINES, pickLine } from '@hpq/brand';
-import { OfflineError, uuid } from '@hpq/core';
+import { adaptiveSummary, OfflineError, uuid } from '@hpq/core';
 import { formatClock, type AnswerEvent, type SessionPayload } from '@hpq/types';
 import { spacing } from '@hpq/ui';
 import { Bar, Button, Card, Choice, ErrorView, Loading, Mascot, Pill, Row, T, styles } from '@/components';
@@ -332,6 +332,11 @@ export default function SessionScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       {s?.bankExhausted && <ExhaustedNote mode={s.mode} />}
+      {s && adaptiveSummary(s.adaptive) ? (
+        <T size="xs" muted style={{ paddingHorizontal: 16, paddingTop: 4 }}>
+          🎚️ {adaptiveSummary(s.adaptive)}
+        </T>
+      ) : null}
       {error ? <View style={{ padding: 16 }}><ErrorView message={error} retry={load} /></View> : !s ? <Loading /> : s.config.immediateFeedback ? <Practice s={s} /> : <Exam s={s} />}
     </SafeAreaView>
   );

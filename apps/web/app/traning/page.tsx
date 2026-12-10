@@ -25,12 +25,12 @@ function Training() {
         <button className="card clickable stack-sm" style={{ textAlign: 'left', font: 'inherit' }} disabled={busy} onClick={() => start({ mode: 'quick', questionCount: 10 })}>
           <span style={{ fontSize: 28 }}>⚡</span>
           <span className="bold">Snabbträning</span>
-          <span className="small muted">10 blandade frågor</span>
+          <span className="small muted">10 blandade frågor, anpassade efter din nivå</span>
         </button>
         <button className="card clickable stack-sm" style={{ textAlign: 'left', font: 'inherit' }} disabled={busy} onClick={() => start({ mode: 'targeted', questionCount: 15 })}>
           <span style={{ fontSize: 28 }}>🎯</span>
           <span className="bold">Riktad träning</span>
-          <span className="small muted">Fokus där du kan vinna mest</span>
+          <span className="small muted">Fokus på svaga delprov, på rätt nivå</span>
         </button>
         <button className="card clickable stack-sm" style={{ textAlign: 'left', font: 'inherit' }} disabled={busy} onClick={() => start({ mode: 'daily_challenge' })}>
           <span style={{ fontSize: 28 }}>☀️</span>

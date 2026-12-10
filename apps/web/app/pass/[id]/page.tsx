@@ -2,7 +2,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MASCOT_LINES, pickLine } from '@hpq/brand';
-import { OfflineError, uuid } from '@hpq/core';
+import { adaptiveSummary, OfflineError, uuid } from '@hpq/core';
 import { formatClock, type AchievementUnlock, type AnswerEvent, type SessionPayload } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Mascot } from '@/components/Mascot';
@@ -375,6 +375,11 @@ function Player() {
   return (
     <>
       {data.bankExhausted && <ExhaustedNote mode={data.mode} />}
+      {adaptiveSummary(data.adaptive) && (
+        <div className="small muted" role="note" style={{ marginBottom: 8 }}>
+          🎚️ {adaptiveSummary(data.adaptive)}
+        </div>
+      )}
       {data.config.immediateFeedback ? <PracticePlayer s={data} /> : <ExamPlayer s={data} />}
     </>
   );

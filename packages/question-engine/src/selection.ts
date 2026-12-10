@@ -28,6 +28,57 @@ export interface SelectionInput {
   difficulty?: DifficultyLabel | null;
   /** Frågor besvarade inom så många dagar undviks om möjligt. */
   recentDays?: number;
+  /** Anpassa svårigheten efter användarens nivå (issue #9). */
+  adaptive?: AdaptiveInput;
+}
+
+// ---------------------------------------------------------------------------
+// Adaptiv svårighet (issue #9)
+// ---------------------------------------------------------------------------
+
+/** Svårare när det går bra, lättare när det går tungt. */
+export type AdaptiveLevel = 'easier' | 'normal' | 'harder';
+
+export interface AdaptiveInput {
+  /** Förmåga per delprov på samma skala som frågornas svårighet b (från HP-estimatet). */
+  theta: Partial<Record<SectionCode, number>>;
+  /** Kalibrerad svårighet b per fråga, där den finns. */
+  itemB: Map<string, number>;
+  /** Nivå per delprov, från de senaste svaren (se adaptiveLevel). */
+  level: Partial<Record<SectionCode, AdaptiveLevel>>;
+}
+
+/** Svårighet för frågor som saknar kalibrering men har en etikett. Samma skala som estimatet (provsnitt ≈ 0,3). */
+export const DIFFICULTY_LABEL_B: Record<DifficultyLabel, number> = { easy: -0.7, medium: 0.3, hard: 1.3 };
+/** Okänd svårighet: antas vara som provet i genomsnitt. */
+export const UNKNOWN_B = 0.3;
+/**
+ * Önskad svårighet = förmåga + förskjutning. normal ≈ 2 av 3 rätt (bra inlärning),
+ * easier ≈ 4 av 5 rätt, harder ≈ hälften rätt.
+ */
+export const LEVEL_SHIFT: Record<AdaptiveLevel, number> = { easier: -1.2, normal: -0.6, harder: 0 };
+/** Så många av de senaste svaren i ett delprov avgör nivån. */
+export const ADAPTIVE_WINDOW = 20;
+const ADAPTIVE_MIN_ANSWERS = 8;
+
+export function itemDifficulty(q: PoolItem, itemB: Map<string, number>): number {
+  return itemB.get(q.id) ?? (q.difficulty ? DIFFICULTY_LABEL_B[q.difficulty] : UNKNOWN_B);
+}
+
+/** Nivå från de senaste svaren i ett delprov (nyast sist): minst 80 % rätt → svårare, högst 50 % → lättare. */
+export function adaptiveLevel(recent: boolean[]): AdaptiveLevel {
+  const window = recent.slice(-ADAPTIVE_WINDOW);
+  if (window.length < ADAPTIVE_MIN_ANSWERS) return 'normal';
+  const acc = window.filter(Boolean).length / window.length;
+  return acc >= 0.8 ? 'harder' : acc <= 0.5 ? 'easier' : 'normal';
+}
+
+/** Hur långt en fråga ligger från önskad svårighet (lägre = bättre), eller null utan nivådata. */
+function fitFor(q: PoolItem, a: AdaptiveInput | undefined): number | null {
+  const theta = a?.theta[q.section];
+  if (!a || theta === undefined) return null;
+  const target = theta + LEVEL_SHIFT[a.level[q.section] ?? 'normal'];
+  return Math.abs(itemDifficulty(q, a.itemB) - target);
 }
 
 const DAY = 86400000;
@@ -87,10 +138,15 @@ interface RankedGroup {
   g: PoolItem[];
   p: number;
   age: number;
+  /** Avstånd till önskad svårighet (adaptivt), annars 0. */
+  fit: number;
 }
 
-/** Lägre prioritet först; bland nyligen sedda den som sågs längst bort först. */
-const byRank = (a: RankedGroup, b: RankedGroup) => a.p - b.p || (a.p === 3 ? b.age - a.age : 0);
+/**
+ * Lägre prioritet först; bland nyligen sedda den som sågs längst bort först.
+ * Inom samma prioritet: närmast önskad svårighet först (adaptivt). Lika → slumpad ordning.
+ */
+const byRank = (a: RankedGroup, b: RankedGroup) => a.p - b.p || (a.p === 3 ? b.age - a.age : a.fit - b.fit);
 
 /**
  * Väljer frågor för ett träningspass. Frågor som delar en passage (LÄS, ELF, DTK)
@@ -138,7 +194,10 @@ export function selectQuestionsDetailed(input: SelectionInput): SelectionResult 
         });
         // Gruppens prioritet är dess bästa fråga, så en passage med osedda frågor väljs.
         const best = rs.reduce((a, b) => (b.p < a.p || (b.p === a.p && b.age > a.age) ? b : a));
-        return { g: g.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)), p: best.p, age: best.age };
+        // En passage bedöms på sina frågors genomsnittliga avstånd till önskad svårighet.
+        const fits = g.map((q) => fitFor(q, input.adaptive)).filter((f): f is number => f !== null);
+        const fit = fits.length ? fits.reduce((x, y) => x + y, 0) / fits.length : 0;
+        return { g: g.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)), p: best.p, age: best.age, fit };
       })
       .sort(byRank);
 

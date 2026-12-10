@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { HP2011 } from '@hpq/types';
 import { gradeAnswer } from './grading';
-import { allocate, selectDailyChallenge, selectQuestions, selectQuestionsDetailed, type PoolItem } from './selection';
+import {
+  adaptiveLevel,
+  allocate,
+  itemDifficulty,
+  selectDailyChallenge,
+  selectQuestions,
+  selectQuestionsDetailed,
+  type PoolItem,
+} from './selection';
 import { buildExamPlan, rawScores, timeLimitFor } from './exam';
 import { summarizeBySection } from './summary';
 
@@ -165,5 +173,64 @@ describe('helt prov', () => {
       { section: 'ORD', answered: 1, correct: 0 },
       { section: 'XYZ', answered: 1, correct: 1 },
     ]);
+  });
+});
+
+describe('adaptiv svårighet (issue #9)', () => {
+  // 21 ORD-frågor med kalibrerad svårighet -2,0 … 2,0 i steg om 0,2.
+  const pool: PoolItem[] = Array.from({ length: 21 }, (_, i) => ({ id: `q${i}`, section: 'ORD' as const }));
+  const itemB = new Map(pool.map((q, i) => [q.id, Math.round((-2 + i * 0.2) * 10) / 10]));
+  const now = new Date('2026-12-01T00:00:00Z');
+  const pick = (theta: number, level: 'easier' | 'normal' | 'harder', history: { questionId: string; answeredAt: string; isCorrect: boolean }[] = []) =>
+    selectQuestions({ pool, sections: ['ORD'], count: 3, history, now, rng: rng(3), adaptive: { theta: { ORD: theta }, itemB, level: { ORD: level } } }).map(
+      (id) => itemB.get(id)!,
+    );
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it('väljer frågor nära önskad svårighet', () => {
+    // θ = 0,6, normal → önskat b = 0,0.
+    expect(pick(0.6, 'normal').sort()).toEqual([-0.2, 0, 0.2]);
+  });
+
+  it('svårare när det går bra, lättare när det går tungt', () => {
+    expect(mean(pick(0.5, 'harder'))).toBeGreaterThan(mean(pick(0.5, 'normal')));
+    expect(mean(pick(0.5, 'easier'))).toBeLessThan(mean(pick(0.5, 'normal')));
+    // Högre förmåga ger svårare frågor.
+    expect(mean(pick(1.5, 'normal'))).toBeGreaterThan(mean(pick(-0.5, 'normal')));
+  });
+
+  it('osedda frågor går fortfarande före nyligen besvarade', () => {
+    const history = ['q9', 'q10', 'q11'].map((questionId) => ({ questionId, answeredAt: '2026-11-30T00:00:00Z', isCorrect: true }));
+    expect(pick(0.6, 'normal', history)).not.toContain(0);
+  });
+
+  it('utan nivådata för delprovet blir urvalet som förut', () => {
+    const plain = selectQuestions({ pool, sections: ['ORD'], count: 5, history: [], now, rng: rng(9) });
+    const adaptive = selectQuestions({
+      pool,
+      sections: ['ORD'],
+      count: 5,
+      history: [],
+      now,
+      rng: rng(9),
+      adaptive: { theta: { XYZ: 1 }, itemB, level: {} },
+    });
+    expect(adaptive).toEqual(plain);
+  });
+
+  it('nivå från de senaste svaren', () => {
+    expect(adaptiveLevel([true, true, true])).toBe('normal'); // för få svar
+    expect(adaptiveLevel(Array(10).fill(true))).toBe('harder');
+    expect(adaptiveLevel([...Array(5).fill(true), ...Array(5).fill(false)])).toBe('easier');
+    expect(adaptiveLevel([...Array(7).fill(true), ...Array(3).fill(false)])).toBe('normal');
+    // Bara de 20 senaste räknas.
+    expect(adaptiveLevel([...Array(30).fill(false), ...Array(20).fill(true)])).toBe('harder');
+  });
+
+  it('svårighet: kalibrerad, annars etikett, annars provsnitt', () => {
+    const b = new Map([['x', 1.7]]);
+    expect(itemDifficulty({ id: 'x', section: 'ORD', difficulty: 'easy' }, b)).toBe(1.7);
+    expect(itemDifficulty({ id: 'y', section: 'ORD', difficulty: 'hard' }, b)).toBe(1.3);
+    expect(itemDifficulty({ id: 'z', section: 'ORD' }, b)).toBe(0.3);
   });
 });

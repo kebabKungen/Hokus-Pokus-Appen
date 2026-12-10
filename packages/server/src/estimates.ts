@@ -35,7 +35,7 @@ export async function loadNormTables(ctx: ServerContext): Promise<NormTable[]> {
   return [...tables.values()];
 }
 
-async function loadItemParams(ctx: ServerContext, ids: string[]): Promise<Map<string, ItemParameters>> {
+export async function loadItemParams(ctx: ServerContext, ids: string[]): Promise<Map<string, ItemParameters>> {
   const out = new Map<string, ItemParameters>();
   const unique = [...new Set(ids)];
   for (let i = 0; i < unique.length; i += 300) {

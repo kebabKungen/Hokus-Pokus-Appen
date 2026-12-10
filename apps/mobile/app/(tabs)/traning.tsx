@@ -22,12 +22,12 @@ export default function Training() {
       <T size="xxl" bold>Träna</T>
       <Card>
         <T bold>⚡ Snabbträning</T>
-        <T size="sm" muted>10 blandade frågor</T>
+        <T size="sm" muted>10 blandade frågor, anpassade efter din nivå</T>
         <Button title="Starta" disabled={busy} onPress={() => start({ mode: 'quick', questionCount: 10 })} />
       </Card>
       <Card>
         <T bold>🎯 Riktad träning</T>
-        <T size="sm" muted>Fokus på delproven där du kan vinna mest poäng</T>
+        <T size="sm" muted>Fokus på delproven där du kan vinna mest poäng, på rätt nivå</T>
         <Button variant="secondary" title="Starta" disabled={busy} onPress={() => start({ mode: 'targeted', questionCount: 15 })} />
       </Card>
       <Card>
