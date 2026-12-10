@@ -109,6 +109,52 @@ export function parseNormTable(text: string): { rawMin: number; rawMax: number; 
   return out.sort((a, b) => a.rawMin - b.rawMin);
 }
 
+export interface NormDistribution {
+  /** Antal och andel provdeltagare per normerad poäng (UHR:s normeringstabell). */
+  rows: { normed: number; testTakers: number; share: number }[];
+  mean: number;
+  sd: number;
+  testTakers: number;
+}
+
+const COUNT = String.raw`\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+`;
+const toInt = (s: string) => Number(s.replace(/[ \u00a0\u202f]/g, ''));
+const toNum = (s: string) => Number(s.replace(',', '.'));
+
+/**
+ * Tolkar fördelningen i en normeringstabell från UHR: raderna
+ * "råpoäng normerad antal andel kumulativ" samt summa, medelvärde och
+ * standardavvikelse. Kastar fel om tabellen inte går ihop.
+ */
+export function parseNormDistribution(text: string): NormDistribution {
+  const rowRe = new RegExp(
+    String.raw`^\s*\d{1,2}\s*(?:[–-]\s*\d{1,2})?\s+([0-2][,.]\d{1,2})\s+(${COUNT})\s+(\d{1,3}[,.]\d)\s+(\d{1,3}[,.]\d)\s*$`,
+    'gm',
+  );
+  const rows: NormDistribution['rows'] = [];
+  const cumulative: number[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = rowRe.exec(text))) {
+    rows.push({ normed: toNum(m[1]!), testTakers: toInt(m[2]!), share: toNum(m[3]!) });
+    cumulative.push(toNum(m[4]!));
+  }
+  const mean = text.match(/Medelv[äa]rde\s*=\s*([0-2][,.]\d{1,2})/i);
+  const sd = text.match(/Standardavvikelse\s*=\s*([0-2][,.]\d{1,2})/i);
+  const total = text.match(new RegExp(String.raw`^\s*(${COUNT})\s+100[,.]0\s*$`, 'm'));
+  if (!rows.length || !mean || !sd || !total) throw new Error('Normeringstabellen saknar fördelning, medelvärde, standardavvikelse eller summa');
+  const testTakers = toInt(total[1]!);
+  const sum = rows.reduce((a, r) => a + r.testTakers, 0);
+  if (sum !== testTakers) throw new Error(`Antalen summerar till ${sum}, inte ${testTakers}`);
+  const shareSum = rows.reduce((a, r) => a + r.share, 0);
+  if (Math.abs(shareSum - 100) > 1) throw new Error(`Andelarna summerar till ${shareSum.toFixed(1)} %`);
+  if (Math.abs(cumulative.at(-1)! - 100) > 0.05) throw new Error('Den kumulativa andelen slutar inte på 100 %');
+  const normed = rows.map((r) => r.normed);
+  if (new Set(normed).size !== normed.length || normed.some((v, i) => i > 0 && v <= normed[i - 1]!)) {
+    throw new Error('Normerade poäng är inte strikt stigande');
+  }
+  return { rows, mean: toNum(mean[1]!), sd: toNum(sd[1]!), testTakers };
+}
+
 /** Bygger ett importutkast för ett delprov ur tolkade frågor och facit. */
 export function draftFromParsed(
   section: SectionCode,

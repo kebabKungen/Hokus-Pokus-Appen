@@ -247,6 +247,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"exam_norm_distribution": {
+                  Row: {
+                    "exam_id": string,"normed": number,"part": Database["public"]['Enums']["exam_part"],"share": number,"test_takers": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "exam_id": string,"normed": number,"part": Database["public"]['Enums']["exam_part"],"share": number,"test_takers": number
+                  }
+                  Update: {
+                    "exam_id"?: string,"normed"?: number,"part"?: Database["public"]['Enums']["exam_part"],"share"?: number,"test_takers"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_norm_distribution_exam_id_fkey"
+      columns: ["exam_id"]
+isOneToOne: false
+      referencedRelation: "exams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"exam_norms": {
                   Row: {
                     "exam_id": string,"id": string,"normed": number,"part": Database["public"]['Enums']["exam_part"],"raw_max": number,"raw_min": number,"source_id": string | null
@@ -270,6 +290,26 @@ isOneToOne: false
       columns: ["source_id"]
 isOneToOne: false
       referencedRelation: "content_sources"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exam_part_stats": {
+                  Row: {
+                    "exam_id": string,"mean": number,"part": Database["public"]['Enums']["exam_part"],"sd": number,"test_takers": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "exam_id": string,"mean": number,"part": Database["public"]['Enums']["exam_part"],"sd": number,"test_takers": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "exam_id"?: string,"mean"?: number,"part"?: Database["public"]['Enums']["exam_part"],"sd"?: number,"test_takers"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_part_stats_exam_id_fkey"
+      columns: ["exam_id"]
+isOneToOne: false
+      referencedRelation: "exams"
       referencedColumns: ["id"]
     }
                   ]

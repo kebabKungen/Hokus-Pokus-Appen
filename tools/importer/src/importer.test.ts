@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { validateDocument } from './validate';
 import { prepareDocument, toSql } from './prepare';
-import { parseAnswerKey, parseNormTable, parseQuestions } from './pdf';
+import { parseAnswerKey, parseNormDistribution, parseNormTable, parseQuestions } from './pdf';
 import { stableUuid } from './ids';
 
 const bank = JSON.parse(readFileSync(new URL('../../../supabase/seed/test-bank.json', import.meta.url), 'utf8'));
@@ -87,6 +87,38 @@ D slapp`;
       { rawMin: 18, rawMax: 19, normed: 0.1 },
       { rawMin: 76, rawMax: 80, normed: 2 },
     ]);
+  });
+});
+
+describe('fördelning i normeringstabell', () => {
+  // Påhittade siffror i UHR:s layout (inget provmaterial).
+  const table = [
+    'Antal rätta svar   Normerad   Antal   Andel   Kumulativ',
+    '      0 - 30         0.0       800     40.0     40.0',
+    '     31 - 60         1.0     1 000     50.0     90.0',
+    '     61 - 80         2.0       200     10.0    100.0',
+    '                             2 000    100.0',
+    'Medelvärde = 0.70',
+    'Standardavvikelse = 0.64',
+  ].join('\n');
+
+  it('läser antal, andel, medelvärde, sd och summa (även med mellanslag som tusentalsavgränsare)', () => {
+    expect(parseNormDistribution(table)).toEqual({
+      rows: [
+        { normed: 0, testTakers: 800, share: 40 },
+        { normed: 1, testTakers: 1000, share: 50 },
+        { normed: 2, testTakers: 200, share: 10 },
+      ],
+      mean: 0.7,
+      sd: 0.64,
+      testTakers: 2000,
+    });
+  });
+
+  it('kastar fel när tabellen inte går ihop', () => {
+    expect(() => parseNormDistribution(table.replace('1 000', '1 001'))).toThrow(/summerar/);
+    expect(() => parseNormDistribution(table.replace('Medelvärde = 0.70', ''))).toThrow(/medelvärde/);
+    expect(() => parseNormDistribution('0 - 18 0.0')).toThrow();
   });
 });
 

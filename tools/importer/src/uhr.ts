@@ -53,7 +53,7 @@ export interface UhrBuild {
   review: string[];
 }
 
-async function pdfLayoutText(pdf: string, page?: number): Promise<string> {
+export async function pdfLayoutText(pdf: string, page?: number): Promise<string> {
   const args = ['-layout', ...(page ? ['-f', String(page), '-l', String(page)] : []), pdf, '-'];
   return (await run('pdftotext', args, { maxBuffer: 32 * 1024 * 1024 })).stdout;
 }

@@ -580,6 +580,45 @@ describe('API', () => {
     await call('DELETE', '/ai-key');
   });
 
+  it('statistiken jämför estimatet med fördelningen bland provdeltagarna', async () => {
+    const before = await api<StatsData>('GET', '/stats');
+    expect(before.status).toBe(200);
+    expect(before.body.population).toBeNull();
+    const exam = (await db.query(`select id from exams limit 1`)).rows[0].id as string;
+    // Påhittad fördelning (inget provmaterial).
+    for (const [part, mean, rows] of [
+      ['verbal', 0.8, [[0, 100], [0.5, 300], [1, 400], [1.5, 150], [2, 50]]],
+      ['quant', 1, [[0, 50], [0.5, 200], [1, 500], [1.5, 200], [2, 50]]],
+    ] as const) {
+      await db.query(`insert into exam_part_stats (exam_id, part, mean, sd, test_takers) values ($1, $2, $3, 0.45, 1000)`, [exam, part, mean]);
+      for (const [normed, n] of rows) {
+        await db.query(`insert into exam_norm_distribution (exam_id, part, normed, test_takers, share) values ($1, $2, $3, $4, $5)`, [exam, part, normed, n, n / 10]);
+      }
+    }
+    try {
+      const after = await api<StatsData>('GET', '/stats');
+      const v = after.body.population!.verbal!;
+      expect(v.mean).toBeCloseTo(0.8);
+      expect(v.testTakers).toBe(1000);
+      expect(v.bins.map((b) => b.share)).toEqual([10, 30, 40, 15, 5]);
+      expect(after.body.population!.quant!.mean).toBeCloseTo(1);
+      if (after.body.estimate.sufficient) {
+        expect(v.estimate).toBe(after.body.estimate.verbal);
+        expect(v.percentile).toBeGreaterThanOrEqual(0);
+        expect(v.percentile).toBeLessThanOrEqual(100);
+      } else {
+        expect(v.percentile).toBeNull();
+      }
+      // Klienter kan inte läsa tabellerna direkt.
+      const anon = createClient(env.apiUrl, env.anonKey);
+      const { data } = await anon.from('exam_part_stats').select('*');
+      expect(data ?? []).toHaveLength(0);
+    } finally {
+      await db.query('delete from exam_norm_distribution where exam_id = $1', [exam]);
+      await db.query('delete from exam_part_stats where exam_id = $1', [exam]);
+    }
+  });
+
   it('raderar kontot', async () => {
     expect((await api('DELETE', '/account')).status).toBe(200);
     const n = await db.query('select count(*)::int as n from profiles where id = $1', [userId]);

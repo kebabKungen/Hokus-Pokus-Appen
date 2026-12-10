@@ -1,16 +1,16 @@
 #!/usr/bin/env tsx
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { isSectionCode, SECTIONS } from '@hpq/types';
 import { validateDocument } from './validate';
 import { prepareDocument, toSql } from './prepare';
 import { cropFigure, parseBox, renderPageWithGrid } from './figures';
-import { draftFromParsed, extractPdfText, parseAnswerKey, parseNormTable, parseQuestions } from './pdf';
+import { draftFromParsed, extractPdfText, parseAnswerKey, parseNormDistribution, parseNormTable, parseQuestions } from './pdf';
 import { contactSheet, cropQuestions } from './questions';
 import { parseVerbal, readLines } from './verbal';
-import { buildUhrExam, type UhrExamOptions } from './uhr';
+import { buildUhrExam, pdfLayoutText, type UhrExamOptions } from './uhr';
 
 const HELP = `HP Quest – importverktyg
 
@@ -23,6 +23,9 @@ Användning:
   pnpm run import pdf-draft <fil.pdf> --section XYZ --pass 2 [--key facit.pdf] [--out utkast.json]
                                               Gör ett UTKAST av frågor ur en PDF (kräver granskning)
   pnpm run import norms <fil.pdf|txt>             Tolka en normeringstabell till JSON
+  pnpm run import norm-stats <provmapp>... [--dry-run]
+                                              Läs in fördelningen (antal, andel, medelvärde, sd) ur
+                                              normeringstabellerna för redan importerade prov
   pnpm run import pdf-page <fil.pdf> --page N --out sida.png [--dpi 100]
                                               Rendera en sida med rutnät (procent) för att hitta figurer
   pnpm run import pdf-crop <fil.pdf> --page N --box x,y,b,h --out figur.png [--dpi 200] [--no-trim]
@@ -161,6 +164,40 @@ async function main() {
       const f = args[0]!;
       const text = f.endsWith('.pdf') ? (await extractPdfText(f)).join('\n') : await readFile(f, 'utf8');
       console.log(JSON.stringify(parseNormTable(text), null, 2));
+      break;
+    }
+    case 'norm-stats': {
+      const dryRun = args.includes('--dry-run');
+      const dirs = args.filter((a) => !a.startsWith('--'));
+      if (!dirs.length) throw new Error('Ange minst en provmapp (med exam.json och norm*_verb.pdf/norm*_kvant.pdf)');
+      const url = process.env.SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!dryRun && (!url || !key)) throw new Error('SUPABASE_URL och SUPABASE_SERVICE_ROLE_KEY måste vara satta');
+      const supabase = dryRun ? null : createClient(url!, key!, { auth: { persistSession: false } });
+      for (const dir of dirs) {
+        const exam = JSON.parse(await readFile(join(dir, 'exam.json'), 'utf8')) as { exam?: { code?: string } };
+        const code = exam.exam?.code;
+        if (!code) throw new Error(`${dir}: exam.json saknar exam.code`);
+        const files = await readdir(dir);
+        const parts = { verbal: files.find((f) => /^norm.*_verb\.pdf$/.test(f)), quant: files.find((f) => /^norm.*_kvant\.pdf$/.test(f)) };
+        for (const [part, file] of Object.entries(parts)) {
+          if (!file) throw new Error(`${dir}: normeringstabell för ${part} saknas`);
+          const dist = parseNormDistribution(await pdfLayoutText(join(dir, file)));
+          console.log(`${code} ${part}: ${dist.rows.length} rader, medel ${dist.mean}, sd ${dist.sd}, ${dist.testTakers} deltagare`);
+          if (!supabase) continue;
+          const { data: ex, error: exErr } = await supabase.from('exams').select('id').eq('code', code).maybeSingle();
+          if (exErr || !ex) throw new Error(`${code}: provet finns inte i databasen (importera det först)`);
+          const { error: dErr } = await supabase.from('exam_norm_distribution').upsert(
+            dist.rows.map((r) => ({ exam_id: ex.id, part, normed: r.normed, test_takers: r.testTakers, share: r.share })),
+          );
+          if (dErr) throw new Error(`${code} ${part}: ${dErr.message}`);
+          const { error: sErr } = await supabase
+            .from('exam_part_stats')
+            .upsert({ exam_id: ex.id, part, mean: dist.mean, sd: dist.sd, test_takers: dist.testTakers, updated_at: new Date().toISOString() });
+          if (sErr) throw new Error(`${code} ${part}: ${sErr.message}`);
+        }
+      }
+      console.log(dryRun ? 'Torrkörning – inget sparat.' : 'Sparat.');
       break;
     }
     case 'pdf-page': {

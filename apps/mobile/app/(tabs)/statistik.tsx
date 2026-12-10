@@ -4,6 +4,7 @@ import { SECTIONS, formatDuration, formatHp, formatPercent } from '@hpq/types';
 import { Bar, Card, ErrorView, Loading, Row, Screen, SectionPill, T } from '@/components';
 import { getApi } from '@/client';
 import { ScoreCard } from '@/ScoreCard';
+import { PopulationCard } from '@/NormalCurve';
 import { useColors } from '@/theme';
 import { useData } from '@/use-data';
 
@@ -39,6 +40,7 @@ export default function Stats() {
     <Screen>
       <T size="xxl" bold>Statistik</T>
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <PopulationCard population={s.population} />
       <Card>
         <T bold>HP-estimat över tid</T>
         <Chart points={s.history} target={profile.targetScore} />

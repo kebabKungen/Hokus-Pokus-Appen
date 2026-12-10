@@ -4,6 +4,7 @@ import { DEFAULT_EXAM_FORMAT, SECTIONS, formatDuration, formatHp, formatPercent 
 import { AppShell } from '@/components/AppShell';
 import { Bars, EstimateChart } from '@/components/Chart';
 import { ScoreCard } from '@/components/ScoreCard';
+import { PopulationCard } from '@/components/NormalCurve';
 import { Bar, ErrorBox, Loading, SectionPill, TopBar } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { useData } from '@/lib/use-data';
@@ -24,6 +25,7 @@ function Stats() {
     <div className="stack">
       <TopBar title="Statistik" />
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <PopulationCard population={s.population} />
       <div className="card stack-sm">
         <div className="bold">HP-estimat över tid</div>
         <EstimateChart points={s.history} target={profile.targetScore} />

@@ -89,6 +89,29 @@ export interface EstimatePoint {
   answers: number;
 }
 
+/** Fördelningen bland provdeltagarna på riktiga prov för en provdel (UHR:s normeringstabeller). */
+export interface PopulationPart {
+  mean: number;
+  sd: number;
+  testTakers: number;
+  exams: number;
+  /** Andel (%) per normerad poäng. */
+  bins: { normed: number; share: number }[];
+  /** Användarens estimat för delen och dess intervall (null om för lite data). */
+  estimate: number | null;
+  low: number | null;
+  high: number | null;
+  /** Andel (%) av provdeltagarna med lägre poäng än estimatet. */
+  percentile: number | null;
+}
+
+export interface PopulationStats {
+  verbal: PopulationPart | null;
+  quant: PopulationPart | null;
+  /** Proven som ingår, nyast först. */
+  examLabels: string[];
+}
+
 export interface StatsData {
   estimate: ScoreSummary;
   history: EstimatePoint[];
@@ -118,6 +141,8 @@ export interface StatsData {
   strengths: SectionCode[];
   weaknesses: SectionCode[];
   recommendations: Recommendation[];
+  /** Var estimatet hamnar bland provdeltagarna på riktiga prov (null om data saknas). */
+  population: PopulationStats | null;
 }
 
 export interface AchievementView extends AchievementUnlock {

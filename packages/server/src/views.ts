@@ -27,8 +27,11 @@ import {
   type ProgressData,
   type QuestionHistoryItem,
   type SessionHistoryItem,
+  type PopulationPart,
+  type PopulationStats,
   type StatsData,
 } from '@hpq/core';
+import { percentileBelow, poolDistributions, type ExamDistribution } from '@hpq/scoring';
 import type { Tables } from '@hpq/database';
 import { fetchAll, HttpError, type ServerContext } from './context';
 import { bankOverview } from './content';
@@ -234,6 +237,7 @@ export async function getStats(ctx: ServerContext, userId: string): Promise<Stat
     ),
     sectionSignals(ctx, userId),
   ]);
+  const population = await populationStats(ctx, estimate);
   const streak = await loadStreakView(ctx, userId, todayKey(ctx, profile.timezone));
 
   // En punkt per dag (sista estimatet den dagen), endast tillräckliga estimat.
@@ -331,6 +335,49 @@ export async function getStats(ctx: ServerContext, userId: string): Promise<Stat
     strengths,
     weaknesses,
     recommendations: ruleBasedEngine.recommend({ signals, now: ctx.now() }),
+    population,
+  };
+}
+
+/** Fördelningen bland provdeltagarna på de officiella prov som har normeringsstatistik. */
+export async function populationStats(
+  ctx: ServerContext,
+  estimate: Pick<StatsData['estimate'], 'sufficient' | 'verbal' | 'verbalLow' | 'verbalHigh' | 'quant' | 'quantLow' | 'quantHigh'>,
+): Promise<PopulationStats | null> {
+  const [stats, dist] = await Promise.all([
+    ctx.db.from('exam_part_stats').select('exam_id, part, mean, sd, test_takers, exams!inner(label, exam_date)'),
+    fetchAll((from, to) => ctx.db.from('exam_norm_distribution').select('exam_id, part, normed, test_takers').range(from, to)),
+  ]);
+  if (stats.error) throw new HttpError(500, 'Kunde inte läsa normeringsstatistik');
+  const rows = stats.data ?? [];
+  if (!rows.length) return null;
+  const part = (p: 'verbal' | 'quant', est: number, low: number, high: number): PopulationPart | null => {
+    const exams: ExamDistribution[] = rows
+      .filter((r) => r.part === p)
+      .map((r) => ({
+        mean: Number(r.mean),
+        sd: Number(r.sd),
+        testTakers: r.test_takers,
+        rows: dist.filter((d) => d.exam_id === r.exam_id && d.part === p).map((d) => ({ normed: Number(d.normed), testTakers: d.test_takers })),
+      }));
+    const pooled = poolDistributions(exams);
+    if (!pooled) return null;
+    const has = estimate.sufficient;
+    return {
+      ...pooled,
+      estimate: has ? est : null,
+      low: has ? low : null,
+      high: has ? high : null,
+      percentile: has ? percentileBelow(pooled.bins, est) : null,
+    };
+  };
+  const labels = [...new Map(rows.map((r) => [r.exam_id, r.exams as unknown as { label: string; exam_date: string | null }])).values()]
+    .sort((a, b) => (b.exam_date ?? '').localeCompare(a.exam_date ?? ''))
+    .map((e) => e.label);
+  return {
+    verbal: part('verbal', estimate.verbal, estimate.verbalLow, estimate.verbalHigh),
+    quant: part('quant', estimate.quant, estimate.quantLow, estimate.quantHigh),
+    examLabels: labels,
   };
 }
 

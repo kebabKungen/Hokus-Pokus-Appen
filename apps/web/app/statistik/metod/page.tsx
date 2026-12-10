@@ -24,6 +24,12 @@ export default function Method() {
         normeringstabeller finns. Ett resultat från ett helt, autentiskt prov normerat med dess officiella tabell visas separat och
         blandas aldrig ihop med estimatet.
       </p>
+      <p>
+        <strong>Jämförelsen med provdeltagarna</strong> bygger på UHR:s normeringstabeller, som anger hur många som fick varje
+        normerad poäng på varje provdel, samt snitt och standardavvikelse. Proven slås ihop viktat efter antal deltagare. Färgerna
+        visar hur långt från snittet poängen ligger, mätt i standardavvikelser. Andelen &quot;bättre än&quot; räknas på den
+        verkliga fördelningen och är ungefärlig, eftersom ditt estimat är osäkert.
+      </p>
     </main>
   );
 }
