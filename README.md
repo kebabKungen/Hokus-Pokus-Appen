@@ -131,7 +131,7 @@ Sidorna är markerade `noindex`, så sökmotorer indexerar dem inte.
 APK:n byggs i Expos molntjänst EAS. Det är gratis för enstaka byggen.
 
 1. Skapa ett konto på [expo.dev](https://expo.dev).
-2. Fyll i `apps/mobile/eas.json` under `build.preview.env`:
+2. Lägg in variablerna i EAS-miljön `preview` (expo.dev → projektet → Environment variables, eller `npx eas-cli env:create --environment preview`):
    - `EXPO_PUBLIC_API_URL`: din Vercel-adress, utan `/api`.
    - `EXPO_PUBLIC_SUPABASE_URL` och `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 
@@ -148,7 +148,32 @@ APK:n byggs i Expos molntjänst EAS. Det är gratis för enstaka byggen.
    ```
 4. När bygget är klart får du en länk och en QR-kod. Öppna den på telefonen, ladda ner APK:n och installera. Du behöver tillåta installation från okända källor för webbläsaren.
 
-Nya versioner: höj `android.versionCode` i `apps/mobile/app.config.ts` och bygg igen.
+### Uppdateringar utan ny APK (EAS Update)
+
+Appen har `expo-updates`. Den letar efter ny kod varje gång den startar, men väntar aldrig på nätet. Den startar direkt med koden den har och laddar ner nyheten i bakgrunden. När nedladdningen är klar visas en ruta med **"Ny version finns – Starta om"**. Annars används den nya koden nästa gång appen startas. Om något går fel, till exempel om telefonen saknar nät, kör appen vidare på den kod den redan har.
+
+Skicka ut en uppdatering av ren JS/TS-kod, till exempel skärmar, teman, statistik eller texter:
+```bash
+cd apps/mobile
+```
+```bash
+npx eas-cli update --channel preview --environment preview --message "Kort beskrivning"
+```
+`--environment preview` behövs för att appen ska få rätt `EXPO_PUBLIC_*`-adresser.
+
+Under **Inställningar → Version** syns vilken kod som körs: "Inbyggd i APK:n" eller uppdateringens id och datum, plus kanal och native-version. Där finns också knappen "Sök efter uppdatering".
+
+**En ny APK behövs bara när native-koden ändras.** Det gäller:
+- nya eller uppgraderade paket med native-kod (`expo install …`);
+- ikon, startskärm, appnamn eller paket-id;
+- behörigheter eller plugins i `app.config.ts`;
+- uppgradering av Expo SDK eller React Native.
+
+`runtimeVersion` använder policyn `fingerprint`: ett fingeravtryck av all native-kod. En uppdatering når därför bara appar med exakt samma native-kod och kan aldrig krascha en äldre APK. Om du är osäker på om en ändring kräver ny APK kan du jämföra fingeravtrycken:
+```bash
+npx expo-updates fingerprint:generate --platform android
+```
+Har fingeravtrycket ändrats sedan senaste APK:n: höj `android.versionCode` i `apps/mobile/app.config.ts` och bygg en ny APK enligt steg 3.
 
 ## 5. Importera riktiga prov
 

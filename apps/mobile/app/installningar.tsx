@@ -6,6 +6,7 @@ import { Button, Card, Choice, ErrorView, Loading, Screen, T, styles } from '@/c
 import { API_URL, getApi, supabase } from '@/client';
 import { AiInstructionsCard, AiKeyCard } from '@/AiPractice';
 import { AppearanceCard } from '@/AppearanceCard';
+import { VersionCard } from '@/updates';
 import { setAppearance, useColors } from '@/theme';
 import { useData } from '@/use-data';
 
@@ -88,6 +89,7 @@ export default function Settings() {
       <AppearanceCard initial={p.appearance} />
       <AiKeyCard />
       <AiInstructionsCard />
+      <VersionCard />
       <Button variant="danger" title="Radera konto" onPress={remove} />
     </Screen>
   );
