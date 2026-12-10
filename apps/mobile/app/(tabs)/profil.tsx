@@ -4,6 +4,7 @@ import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
 import { Button, Card, ErrorView, Loading, Mascot, Pill, Row, Screen, T } from '@/components';
 import { getApi, supabase } from '@/client';
 import { useData } from '@/use-data';
+import { setAppearance } from '@/theme';
 
 export default function Profile() {
   const { data, error, loading, reload } = useData(async () => {
@@ -43,7 +44,7 @@ export default function Profile() {
         onPress={() =>
           Alert.alert('Logga ut?', undefined, [
             { text: 'Avbryt', style: 'cancel' },
-            { text: 'Logga ut', style: 'destructive', onPress: async () => { await supabase().auth.signOut(); router.replace('/login'); } },
+            { text: 'Logga ut', style: 'destructive', onPress: async () => { setAppearance(null); await supabase().auth.signOut(); router.replace('/login'); } },
           ])
         }
       />

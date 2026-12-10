@@ -1,4 +1,7 @@
 import { PALETTE as P } from '@hpq/brand';
+import { resolveAppearance, type Appearance, type ResolvedAppearance } from './themes';
+
+export * from './themes';
 
 /**
  * Designtokens. Delas mellan webb (CSS-variabler) och mobil (StyleSheet).
@@ -119,3 +122,8 @@ export function cssVariables(colors: ColorTokens): string {
 
 export const sectionColor = (part: 'verbal' | 'quant', c: ColorTokens) =>
   part === 'verbal' ? c.verbal : c.quant;
+
+/** Färger för användarens valda utseende (issue #7). Utan val: vanliga ljusa/mörka färger. */
+export function colorsForAppearance(appearance: Appearance | null | undefined, systemMode: ThemeMode): ResolvedAppearance {
+  return resolveAppearance(appearance, systemMode, { light: lightColors, dark: darkColors });
+}

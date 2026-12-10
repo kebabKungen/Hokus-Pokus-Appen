@@ -52,6 +52,7 @@ function mapProfile(p: Tables<'profiles'>): Profile {
     timezone: p.timezone,
     privacyLevel: p.privacy_level as Profile['privacyLevel'],
     hideFromGlobal: p.hide_from_global,
+    appearance: (p.appearance as Profile['appearance']) ?? null,
     onboardingCompleted: p.onboarding_completed,
     theme: p.theme as Profile['theme'],
     remindersEnabled: p.reminders_enabled,
@@ -85,6 +86,7 @@ export async function updateProfile(ctx: ServerContext, userId: string, input: P
   if (u.timezone !== undefined) patch.timezone = u.timezone;
   if (u.privacyLevel !== undefined) patch.privacy_level = u.privacyLevel;
   if (u.hideFromGlobal !== undefined) patch.hide_from_global = u.hideFromGlobal;
+  if (u.appearance !== undefined) patch.appearance = u.appearance;
   if (u.onboardingCompleted !== undefined) patch.onboarding_completed = u.onboardingCompleted;
   if (u.theme !== undefined) patch.theme = u.theme;
   if (u.remindersEnabled !== undefined) patch.reminders_enabled = u.remindersEnabled;

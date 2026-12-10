@@ -252,3 +252,26 @@ describe('vänner', () => {
     ])).toEqual({ winnerId: 'a', draw: false });
   });
 });
+
+describe('utseende (issue #7)', () => {
+  it('sparas i profilen, valideras och kan återställas', async () => {
+    const [a] = users as [User];
+    const galax = { preset: 'galax', primary: { h: 120, s: 80, v: 90 }, background: null };
+    const saved = await as<{ appearance: unknown }>(a, 'PATCH', '/profile', { appearance: galax });
+    expect(saved.status).toBe(200);
+    expect(saved.body.appearance).toEqual(galax);
+    expect((await as<{ appearance: unknown }>(a, 'GET', '/profile')).body.appearance).toEqual(galax);
+    // Ogiltiga värden stoppas.
+    for (const bad of [
+      { preset: 'galax', primary: { h: 400, s: 10, v: 10 } },
+      { preset: 'Galax!' },
+      { preset: 'galax', extra: 'x' },
+      { preset: 'galax', background: { h: 1, s: 1 } },
+    ]) {
+      expect((await as(a, 'PATCH', '/profile', { appearance: bad })).status).toBe(400);
+    }
+    expect((await as<{ appearance: unknown }>(a, 'GET', '/profile')).body.appearance).toEqual(galax);
+    // null = standard.
+    expect((await as<{ appearance: unknown }>(a, 'PATCH', '/profile', { appearance: null })).body.appearance).toBeNull();
+  });
+});

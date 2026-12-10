@@ -15,6 +15,22 @@ export const targetScoreSchema = z
   .max(2)
   .refine((v) => Math.abs(Math.round(v * 20) - v * 20) < 1e-9, 'Målet anges i steg om 0,05');
 
+const hsvSchema = z.object({
+  h: z.number().int().min(0).max(359),
+  s: z.number().int().min(0).max(100),
+  v: z.number().int().min(0).max(100),
+});
+
+/** Utseende (issue #7): förval och egen primärfärg/bakgrund på HSV-skala. */
+export const appearanceSchema = z
+  .object({
+    preset: z.string().regex(/^[a-z-]{1,32}$/),
+    primary: hsvSchema.nullable().optional(),
+    background: hsvSchema.nullable().optional(),
+  })
+  .strict();
+export type AppearanceSetting = z.infer<typeof appearanceSchema>;
+
 export const profileUpdateSchema = z.object({
   username: usernameSchema.optional(),
   displayName: z.string().max(40).optional(),
@@ -24,6 +40,7 @@ export const profileUpdateSchema = z.object({
   timezone: z.string().min(1).max(64).optional(),
   privacyLevel: z.enum(PRIVACY_LEVELS).optional(),
   hideFromGlobal: z.boolean().optional(),
+  appearance: appearanceSchema.nullable().optional(),
   onboardingCompleted: z.boolean().optional(),
   theme: z.enum(['system', 'light', 'dark']).optional(),
   remindersEnabled: z.boolean().optional(),
@@ -43,6 +60,8 @@ export interface Profile {
   privacyLevel: PrivacyLevel;
   /** Dold på den globala topplistan (issue #6). */
   hideFromGlobal: boolean;
+  /** Valt tema; null = standard (följer ljust/mörkt). */
+  appearance: AppearanceSetting | null;
   onboardingCompleted: boolean;
   theme: 'system' | 'light' | 'dark';
   remindersEnabled: boolean;

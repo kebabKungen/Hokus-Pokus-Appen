@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { getApi } from '@/lib/api';
+import { applyAppearance } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { Loading } from './ui';
 
@@ -14,6 +16,9 @@ const NAV = [
   { href: '/profil', icon: '🧙', label: 'Profil' },
 ];
 
+// Utseendet hämtas från profilen en gång per sidladdning, så att det följer med mellan enheter.
+let appearanceSynced = false;
+
 /** Skyddad vy: kräver inloggning och visar bottennavigering. */
 export function AppShell({ children, nav = true, wide = false }: { children: ReactNode; nav?: boolean; wide?: boolean }) {
   const { session, loading } = useAuth();
@@ -22,6 +27,16 @@ export function AppShell({ children, nav = true, wide = false }: { children: Rea
   useEffect(() => {
     if (!loading && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);
   }, [loading, session, router, path]);
+  useEffect(() => {
+    if (!session || appearanceSynced) return;
+    appearanceSynced = true;
+    getApi()
+      .getProfile()
+      .then((p) => applyAppearance(p.appearance))
+      .catch(() => {
+        appearanceSynced = false;
+      });
+  }, [session]);
   if (loading || !session) {
     return (
       <main className="shell">

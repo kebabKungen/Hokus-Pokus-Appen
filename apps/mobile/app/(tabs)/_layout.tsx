@@ -1,14 +1,24 @@
 import { Redirect, Tabs } from 'expo-router';
+import { useEffect } from 'react';
 import { Text } from 'react-native';
+import { getApi } from '@/client';
 import { Loading } from '@/components';
 import { useAuth } from '@/auth';
-import { useColors } from '@/theme';
+import { setAppearance, useColors } from '@/theme';
 
 const icon = (e: string) => ({ focused }: { focused: boolean }) => <Text style={{ fontSize: 20, lineHeight: 24, opacity: focused ? 1 : 0.6 }}>{e}</Text>;
 
 export default function TabsLayout() {
   const c = useColors();
   const { session, loading } = useAuth();
+  // Utseendet följer profilen, så att samma tema gäller på webben och i appen.
+  useEffect(() => {
+    if (session)
+      getApi()
+        .getProfile()
+        .then((p) => setAppearance(p.appearance))
+        .catch(() => {});
+  }, [session]);
   if (loading) return <Loading />;
   if (!session) return <Redirect href="/login" />;
   return (

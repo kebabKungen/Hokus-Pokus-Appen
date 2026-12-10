@@ -3,9 +3,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ProfileUpdate } from '@hpq/types';
 import { AiInstructionsCard, AiKeyCard } from '@/components/AiPractice';
+import { AppearanceCard } from '@/components/AppearanceCard';
 import { AppShell } from '@/components/AppShell';
 import { ErrorBox, Loading, TopBar } from '@/components/ui';
 import { getApi } from '@/lib/api';
+import { applyAppearance } from '@/lib/appearance';
 import { supabase } from '@/lib/supabase';
 import { useData } from '@/lib/use-data';
 
@@ -43,6 +45,8 @@ function Settings() {
         else localStorage.setItem('hpq.theme', form.theme);
         if (form.theme === 'system') delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = form.theme;
+        // Egen primärfärg på standardtemat räknas om för ljust/mörkt läge.
+        applyAppearance((await getApi().getProfile()).appearance);
       }
       setMsg('Sparat!');
     } catch (e) {
@@ -73,6 +77,7 @@ function Settings() {
     router.replace('/');
   }
   async function logout() {
+    applyAppearance(null);
     await supabase().auth.signOut();
     router.replace('/');
   }
@@ -98,7 +103,7 @@ function Settings() {
           <input className="input" type="number" min={5} max={100} value={form.dailyGoalQuestions ?? 10} onChange={(e) => set('dailyGoalQuestions', Number(e.target.value))} />
         </label>
         <label className="field">
-          Tema
+          Ljust eller mörkt läge
           <select className="input" value={form.theme} onChange={(e) => set('theme', e.target.value as ProfileUpdate['theme'])}>
             <option value="system">Som systemet</option>
             <option value="light">Ljust</option>
@@ -117,6 +122,7 @@ function Settings() {
         {msg && <p className="bold" role="status" style={{ color: 'var(--c-success)' }}>{msg}</p>}
         <button className="btn block">Spara</button>
       </form>
+      <AppearanceCard initial={p.appearance} />
       <AiKeyCard />
       <AiInstructionsCard />
       <div className="card stack-sm">

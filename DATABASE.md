@@ -60,6 +60,9 @@ All skrivning sker via servern. Servern visar bara data om den egna användaren 
 ### Global topplista (`…_global_leaderboard.sql`, issue #6)
 `profiles.hide_from_global` (standard `false`). Den globala topplistan (`GET /api/leaderboard/global/week|month`) visar alla som inte valt att dölja sig, med användarnamn, visningsnamn, minuter, XP och rätt svar. Den visar aldrig e-post, och högst 100 rader plus den egna. En dold användare ser fortfarande sin egen placering. Klienter kan inte läsa andras profiler direkt, eftersom listan räknas ut av servern.
 
+### Utseende (`…_appearance.sql`, issue #7)
+`profiles.appearance` (jsonb, null = standard) innehåller valt förval och eventuellt egen primärfärg eller bakgrund som HSV. Servern validerar värdet. Färgerna räknas ut i `packages/ui/src/themes.ts`, som också justerar kontrasten automatiskt.
+
 ### Fördelning bland provdeltagare (`…_norm_distribution.sql`, issue #5)
 
 | Tabell | Innehåll |

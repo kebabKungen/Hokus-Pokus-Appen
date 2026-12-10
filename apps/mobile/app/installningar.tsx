@@ -5,7 +5,8 @@ import { formatHp } from '@hpq/types';
 import { Button, Card, Choice, ErrorView, Loading, Screen, T, styles } from '@/components';
 import { API_URL, getApi, supabase } from '@/client';
 import { AiInstructionsCard, AiKeyCard } from '@/AiPractice';
-import { useColors } from '@/theme';
+import { AppearanceCard } from '@/AppearanceCard';
+import { setAppearance, useColors } from '@/theme';
 import { useData } from '@/use-data';
 
 const TARGETS = [0.8, 1.0, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0];
@@ -50,6 +51,7 @@ export default function Settings() {
         onPress: async () => {
           const token = (await supabase().auth.getSession()).data.session?.access_token;
           await fetch(`${API_URL}/api/account`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+          setAppearance(null);
           await supabase().auth.signOut();
           router.replace('/login');
         },
@@ -83,6 +85,7 @@ export default function Settings() {
         {msg && <T bold>{msg}</T>}
         <Button title="Spara" onPress={save} />
       </Card>
+      <AppearanceCard initial={p.appearance} />
       <AiKeyCard />
       <AiInstructionsCard />
       <Button variant="danger" title="Radera konto" onPress={remove} />

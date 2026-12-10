@@ -1,7 +1,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: var(--c-bg);
+  background: var(--c-backdrop, var(--c-bg));
+  background-attachment: fixed;
+  min-height: 100vh;
   color: var(--c-text);
   font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;

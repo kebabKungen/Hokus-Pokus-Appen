@@ -27,7 +27,8 @@ const themeCss = `
 `;
 
 // Sätter vald tema innan första renderingen (undviker blink).
-const themeScript = `try{var t=localStorage.getItem('hpq.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
+// Eget utseende (issue #7) ligger som färdiga CSS-variabler i localStorage (se lib/appearance.ts).
+const themeScript = `try{var t=localStorage.getItem('hpq.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var a=localStorage.getItem('hpq.appearanceCss');if(a)document.documentElement.style.cssText=a}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
