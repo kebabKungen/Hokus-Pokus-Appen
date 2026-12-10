@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { AIError, estimateCost, type AIProvider, type GenerateRequest, type GenerateResult } from '../provider';
+import { AIError, estimateCost, type GenerateRequest, type GenerateResult, type KeyedAIProvider } from '../provider';
 
 export interface AnthropicProviderOptions {
   /** Läses normalt från ANTHROPIC_API_KEY på servern. */
@@ -13,7 +13,7 @@ export interface AnthropicProviderOptions {
  * Claude-adapter (fas 3). Använder strukturerade svar (output_config.format) så
  * att svaret alltid följer Zod-schemat, och server-side fallback vid avböjanden. Får endast instansieras på servern.
  */
-export class AnthropicProvider implements AIProvider {
+export class AnthropicProvider implements KeyedAIProvider {
   readonly name = 'anthropic';
   private readonly client: Anthropic;
   private readonly model: string;
@@ -28,10 +28,15 @@ export class AnthropicProvider implements AIProvider {
     this.effort = opts.effort ?? 'medium';
   }
 
-  /** Kontrollerar att nyckeln fungerar utan att generera något (kostar inga tokens). */
-  async verifyKey(): Promise<void> {
+  /** Listar Claude-modeller som nyckeln når, nyast först (kostar inga tokens). */
+  async listModels(): Promise<string[]> {
     try {
-      await this.client.models.list({ limit: 1 });
+      const ids: string[] = [];
+      for await (const m of this.client.models.list({ limit: 100 })) {
+        if (m.id.startsWith('claude-')) ids.push(m.id);
+        if (ids.length >= 100) break;
+      }
+      return ids;
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
         throw new AIError('API-nyckeln godtas inte av Anthropic', 'invalid_key');
@@ -50,7 +55,19 @@ export class AnthropicProvider implements AIProvider {
         fallbacks: 'default',
         max_tokens: req.maxTokens ?? 16000,
         system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: req.prompt }],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...(req.images ?? []).map((img) => ({
+                type: 'image' as const,
+                source: { type: 'base64' as const, media_type: img.mediaType, data: img.data },
+              })),
+              { type: 'text' as const, text: req.prompt },
+            ],
+          },
+          ...(req.followUp ?? []).map((t) => ({ role: t.role, content: t.content })),
+        ],
         output_config: {
           effort: this.effort,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

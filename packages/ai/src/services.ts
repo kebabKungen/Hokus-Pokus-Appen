@@ -1,9 +1,11 @@
 import type { AIClient } from './middleware';
-import { AIError } from './provider';
+import { AIError, type AiImage, type ChatTurn } from './provider';
 import { KVA_FIXED_OPTIONS, NOG_FIXED_OPTIONS } from '@hpq/types';
 import {
-  explainAnswerV1,
+  explainAnswerV2,
   generateQuestionsV1,
+  reflectOnMistakeV1,
+  withUserInstructions,
   mistakeAnalysisV1,
   solveQuestionV1,
   studyPlanV1,
@@ -11,6 +13,7 @@ import {
   type ExplainInput,
   type GenerateQuestionsInput,
   type MistakeInput,
+  type ReflectInput,
   type StudyPlanInput,
 } from './prompts';
 import {
@@ -19,6 +22,7 @@ import {
   generatedBatchSchema,
   type GeneratedQuestion,
   mistakeAnalysisSchema,
+  reflectionReplySchema,
   studyPlanSchema,
   type Explanation,
   type MistakeAnalysis,
@@ -42,22 +46,30 @@ export class ExplanationService {
     private readonly cache: ExplanationCache,
   ) {}
 
-  static cacheKey(questionId: string, version: number, selectedLabel: string | null): string {
-    return `${explainAnswerV1.id}:v${explainAnswerV1.version}:${questionId}:${version}:${selectedLabel ?? '-'}`;
+  /**
+   * scope skiljer cachen åt när svaret beror på användaren (egen instruktion
+   * eller egen modell). Utan scope delas förklaringen mellan alla.
+   */
+  static cacheKey(questionId: string, version: number, selectedLabel: string | null, scope?: string | null): string {
+    const base = `${explainAnswerV2.id}:v${explainAnswerV2.version}:${questionId}:${version}:${selectedLabel ?? '-'}`;
+    return scope ? `${base}:${scope}` : base;
   }
 
   async explain(
     questionId: string,
     version: number,
     input: ExplainInput,
+    opts: { images?: AiImage[]; instructions?: string | null; scope?: string | null } = {},
   ): Promise<{ explanation: Explanation; cached: boolean }> {
-    const key = ExplanationService.cacheKey(questionId, version, input.selectedLabel);
+    const key = ExplanationService.cacheKey(questionId, version, input.selectedLabel, opts.scope);
     const hit = await this.cache.get(key);
     if (hit) return { explanation: hit, cached: true };
+    const images = opts.images?.length ? opts.images : undefined;
     const res = await this.ai.generate({
       task: 'explain-answer',
-      system: explainAnswerV1.system,
-      prompt: explainAnswerV1.render(input),
+      system: withUserInstructions(explainAnswerV2.system, opts.instructions),
+      prompt: explainAnswerV2.render({ ...input, hasImages: !!images }),
+      images,
       schema: explanationSchema,
     });
     // Facit är sanningskällan: ett svar som pekar på annat alternativ förkastas.
@@ -149,10 +161,11 @@ export interface GenerationResult {
 export class QuestionGenerationService {
   constructor(private readonly ai: AIClient) {}
 
-  async generate(input: GenerateQuestionsInput, subject: string): Promise<GenerationResult> {
+  async generate(input: GenerateQuestionsInput, subject: string, instructions?: string | null): Promise<GenerationResult> {
     const batch = await this.ai.generate({
       task: 'generate-questions',
-      system: generateQuestionsV1.system,
+      // Användarens önskemål påverkar bara skrivandet; den blinda kontrollen nedan är oberoende av dem.
+      system: withUserInstructions(generateQuestionsV1.system, instructions),
       prompt: generateQuestionsV1.render(input),
       schema: generatedBatchSchema,
       subject,
@@ -189,5 +202,60 @@ export class QuestionGenerationService {
       else accepted.push(q);
     });
     return { accepted, rejected, costUsd };
+  }
+}
+
+/** Högsta antal turer i ett reflektionssamtal (utöver första meddelandet). */
+export const REFLECTION_MAX_TURNS = 12;
+
+// Bara uttryck som påstår vad som är RÄTT ("rätt svar är B", "facit är B").
+// "Du trodde att svaret är B" ska inte räknas.
+const CLAIMED_ANSWER = /(?:(?<!inte\s)rätt(?:a)?\s+(?:svar|alternativ)(?:et)?|facit|korrekt(?:a)?\s+(?:svar|alternativ)(?:et)?)\s+(?:är|blir)\s+(?:alternativ\s+)?\(?([A-E])\b/gi;
+
+/** Alternativ som texten påstår är rätt, t.ex. "rätt svar är B". */
+export function claimedAnswers(text: string): string[] {
+  return [...text.matchAll(CLAIMED_ANSWER)].map((m) => m[1]!.toUpperCase());
+}
+
+/**
+ * Reflektion efter fel svar. Samtalet sparas inte; klienten skickar med de
+ * tidigare turerna. Ett svar som pekar ut ett annat alternativ än facit som rätt
+ * förkastas och görs om en gång.
+ */
+export class ReflectionService {
+  constructor(private readonly ai: AIClient) {}
+
+  async reply(
+    input: ReflectInput,
+    turns: ChatTurn[],
+    opts: { images?: AiImage[]; instructions?: string | null; subject?: string } = {},
+  ): Promise<{ reply: string; model: string; costUsd: number }> {
+    if (turns.length > REFLECTION_MAX_TURNS) throw new AIError('Samtalet är för långt', 'invalid_output');
+    turns.forEach((t, i) => {
+      const expected = i % 2 === 0 ? 'assistant' : 'user';
+      if (t.role !== expected) throw new AIError('Samtalets turer är i fel ordning', 'invalid_output');
+    });
+    if (turns.length > 0 && turns[turns.length - 1]!.role !== 'user') {
+      throw new AIError('Samtalet måste sluta med studentens meddelande', 'invalid_output');
+    }
+    const images = opts.images?.length ? opts.images : undefined;
+    let costUsd = 0;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await this.ai.generate({
+        task: 'reflect-on-mistake',
+        system: withUserInstructions(reflectOnMistakeV1.system, opts.instructions),
+        prompt: reflectOnMistakeV1.render({ ...input, hasImages: !!images }),
+        images,
+        followUp: turns,
+        schema: reflectionReplySchema,
+        maxTokens: 4000,
+        subject: opts.subject,
+      });
+      costUsd += res.costUsd;
+      const claims = claimedAnswers(res.data.reply);
+      const wrong = (res.data.pointsTo && res.data.pointsTo !== input.correctLabel) || claims.some((c) => c !== input.correctLabel);
+      if (!wrong) return { reply: res.data.reply, model: res.model, costUsd };
+    }
+    throw new AIError('AI-svaret motsäger facit och förkastades', 'contradicts_answer_key');
   }
 }

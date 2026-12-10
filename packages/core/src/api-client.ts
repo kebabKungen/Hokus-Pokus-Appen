@@ -78,14 +78,20 @@ export function createApiClient(opts: ApiClientOptions): Api {
     abandonSession: (id) => request('POST', `/sessions/${encodeURIComponent(id)}/abandon`),
     getSessionResult: (id) => request('GET', `/sessions/${encodeURIComponent(id)}/result`),
     explainQuestion: (sessionId, questionId) =>
-      request('POST', `/sessions/${encodeURIComponent(sessionId)}/explain`, { questionId }),
+      request('POST', `/sessions/${encodeURIComponent(sessionId)}/explain`, { questionId }, 120_000),
     listExams: () => request('GET', '/exams'),
     listSessions: () => request('GET', '/sessions'),
     sectionHistory: (section) => request('GET', `/history/${section}`),
     exportData: () => request('GET', '/export'),
     getAiKey: () => request('GET', '/ai-key'),
-    saveAiKey: (apiKey) => request('PUT', '/ai-key', { apiKey }),
+    saveAiKey: (input) => request('PUT', '/ai-key', input),
     deleteAiKey: () => request('DELETE', '/ai-key'),
+    listAiModels: () => request('GET', '/ai-key/models'),
+    setAiModel: (model) => request('PUT', '/ai-key/model', { model }),
+    getAiInstructions: () => request('GET', '/ai-instructions'),
+    saveAiInstructions: (instructions) => request('PUT', '/ai-instructions', { instructions }),
+    reflect: (sessionId, questionId, messages) =>
+      request('POST', `/sessions/${encodeURIComponent(sessionId)}/reflect`, { questionId, messages }, 120_000),
     aiQuestions: () => request('GET', '/ai-questions'),
     // Att skapa och kontrollera uppgifter tar tid – vänta upp till fem minuter.
     generateAiQuestions: (input) => request('POST', '/ai-questions', input, 300_000),

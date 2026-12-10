@@ -280,6 +280,7 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
 /** Tillämpar manuella rättelser på passager, frågor och alternativ. */
 function applyReplacements(doc: ImportDocument, list: { from: string; to: string }[]) {
   for (const { from, to } of list) {
+    if (!from) throw new Error('En rättelse har tom "from"');
     let hits = 0;
     const fix = (s: string) => {
       const parts = s.split(from);
@@ -292,6 +293,7 @@ function applyReplacements(doc: ImportDocument, list: { from: string; to: string
     }
     for (const q of doc.questions) {
       q.stem = fix(q.stem);
+      if (q.statements) q.statements = q.statements.map(fix);
       for (const o of q.options) o.text = fix(o.text);
     }
     if (hits === 0) throw new Error(`Rättelsen "${from}" finns inte i provet`);

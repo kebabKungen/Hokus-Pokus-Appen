@@ -72,3 +72,11 @@ export const blindSolutionSchema = z.object({
   ambiguous: z.boolean(),
 });
 export type BlindSolution = z.infer<typeof blindSolutionSchema>;
+
+/** Ett svar i reflektionssamtalet efter ett fel svar. */
+export const reflectionReplySchema = z.object({
+  reply: z.string().min(1).max(1500),
+  /** Alternativet som svaret pekar ut som rätt, eller null. Måste vara facit om det anges. */
+  pointsTo: z.enum(LABELS).nullable(),
+});
+export type ReflectionReply = z.infer<typeof reflectionReplySchema>;

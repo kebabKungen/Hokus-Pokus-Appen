@@ -6,13 +6,19 @@ import {
   deleteAiKey,
   generateAiQuestions,
   generateAiQuestionsSchema,
+  getAiInstructions,
   getAiKeyStatus,
+  listAiModels,
   reportAiQuestion,
   reportAiQuestionSchema,
+  saveAiInstructions,
+  saveAiInstructionsSchema,
   saveAiKey,
   saveAiKeySchema,
+  setAiModel,
+  setAiModelSchema,
 } from './ai-practice';
-import { explainQuestion } from './explain';
+import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
 import { abandonSession, createSession, finishSession, getSession, getSessionResult, submitAnswers } from './sessions';
 import {
   deleteAccount,
@@ -58,6 +64,11 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
     pattern: /^\/sessions\/([\w-]+)\/explain$/,
     handler: (c, u, p, b) => explainQuestion(c, u, p[0]!, explainInputSchema.parse(b).questionId),
   },
+  {
+    method: 'POST',
+    pattern: /^\/sessions\/([\w-]+)\/reflect$/,
+    handler: (c, u, p, b) => reflectOnQuestion(c, u, p[0]!, parseWithMessage(reflectInputSchema, b)),
+  },
   { method: 'GET', pattern: /^\/sessions\/([\w-]+)\/result$/, handler: (c, u, p) => getSessionResult(c, u, p[0]!) },
   { method: 'POST', pattern: /^\/answers$/, handler: (c, u, _p, b) => submitAnswers(c, u, submitAnswersInputSchema.parse(b).answers) },
   { method: 'GET', pattern: /^\/exams$/, handler: (c, u) => listExams(c, u) },
@@ -70,12 +81,18 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
     pattern: /^\/ai-key$/,
     handler: (c, u, _p, b) => {
       // Ett tydligt meddelande om nyckelns format i stället för "Ogiltig indata".
-      const r = saveAiKeySchema.safeParse(b);
-      if (!r.success) throw new HttpError(400, r.error.issues[0]?.message ?? 'Ogiltig nyckel');
-      return saveAiKey(c, u, r.data);
+      return saveAiKey(c, u, parseWithMessage(saveAiKeySchema, b));
     },
   },
   { method: 'DELETE', pattern: /^\/ai-key$/, handler: (c, u) => deleteAiKey(c, u) },
+  { method: 'GET', pattern: /^\/ai-key\/models$/, handler: (c, u) => listAiModels(c, u) },
+  { method: 'PUT', pattern: /^\/ai-key\/model$/, handler: (c, u, _p, b) => setAiModel(c, u, parseWithMessage(setAiModelSchema, b)) },
+  { method: 'GET', pattern: /^\/ai-instructions$/, handler: async (c, u) => ({ instructions: await getAiInstructions(c, u) }) },
+  {
+    method: 'PUT',
+    pattern: /^\/ai-instructions$/,
+    handler: (c, u, _p, b) => saveAiInstructions(c, u, parseWithMessage(saveAiInstructionsSchema, b)),
+  },
   { method: 'GET', pattern: /^\/ai-questions$/, handler: (c, u) => aiQuestionOverview(c, u) },
   { method: 'POST', pattern: /^\/ai-questions$/, handler: (c, u, _p, b) => generateAiQuestions(c, u, generateAiQuestionsSchema.parse(b)) },
   {
@@ -86,6 +103,13 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
 ];
 
 const explainInputSchema = z.object({ questionId: z.uuid() });
+
+/** Validerar indata och svarar med schemats första felmeddelande i stället för "Ogiltig indata". */
+function parseWithMessage<S extends z.ZodType>(schema: S, body: unknown): z.infer<S> {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new HttpError(400, r.error.issues[0]?.message ?? 'Ogiltig indata');
+  return r.data;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

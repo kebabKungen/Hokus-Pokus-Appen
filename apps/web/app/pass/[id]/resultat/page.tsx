@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { SECTIONS, SESSION_MODE_LABELS, formatDuration, formatHp, formatHpDelta, formatPercent, type SectionCode } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
+import { Reflect } from '@/components/Reflect';
 import { Explain, useAiEnabled } from '@/components/Explain';
 import { Mascot } from '@/components/Mascot';
 import { QuestionView } from '@/components/QuestionView';
@@ -141,6 +142,9 @@ function Result() {
                 />
               )}
               {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
+              {open === q.id && ai && item.selectedOptionId && !item.isCorrect && q.provenance !== 'AI_GENERATED' && (
+                <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
+              )}
             </div>
           );
         })}

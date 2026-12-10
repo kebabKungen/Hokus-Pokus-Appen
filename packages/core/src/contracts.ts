@@ -1,4 +1,5 @@
 import type {
+  AiProviderId,
   Profile,
   SectionCode,
   SessionMode,
@@ -189,8 +190,21 @@ export interface QuestionExplanation {
 export interface AiKeyStatus {
   available: boolean;
   configured: boolean;
-  provider: 'anthropic' | null;
+  provider: AiProviderId | null;
+  model: string | null;
   last4: string | null;
+}
+
+export interface AiModelList {
+  provider: AiProviderId;
+  current: string;
+  models: string[];
+}
+
+/** En tur i reflektionssamtalet efter ett fel svar. */
+export interface ReflectionTurn {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 export type AiSection = 'ORD' | 'MEK' | 'XYZ' | 'KVA' | 'NOG';
@@ -227,8 +241,14 @@ export interface Api {
   sectionHistory(section: SectionCode): Promise<QuestionHistoryItem[]>;
   exportData(): Promise<unknown>;
   getAiKey(): Promise<AiKeyStatus>;
-  saveAiKey(apiKey: string): Promise<AiKeyStatus>;
+  saveAiKey(input: { provider: AiProviderId; apiKey: string; model?: string }): Promise<AiKeyStatus>;
   deleteAiKey(): Promise<AiKeyStatus>;
+  listAiModels(): Promise<AiModelList>;
+  setAiModel(model: string): Promise<AiKeyStatus>;
+  getAiInstructions(): Promise<{ instructions: string }>;
+  saveAiInstructions(instructions: string): Promise<{ instructions: string }>;
+  /** Nästa svar i reflektionen. messages är tidigare turer (börjar med AI:ns), tom för att starta. */
+  reflect(sessionId: string, questionId: string, messages: ReflectionTurn[]): Promise<{ questionId: string; reply: string }>;
   aiQuestions(): Promise<AiQuestionOverview>;
   generateAiQuestions(input: { section: AiSection; count?: number; difficulty?: 'easy' | 'medium' | 'hard' | null }): Promise<GenerateAiQuestionsResult>;
   reportAiQuestion(questionId: string, reason?: string): Promise<{ ok: true }>;

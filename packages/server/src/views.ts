@@ -437,9 +437,11 @@ export async function sectionHistory(ctx: ServerContext, userId: string, section
   if (!SECTION_CODES.includes(section)) throw new HttpError(400, 'Okänt delprov');
   const { data, error } = await ctx.db
     .from('practice_answers')
-    .select('question_id, section, answered_at, is_correct, time_spent_ms, questions(stem)')
+    .select('question_id, section, answered_at, is_correct, time_spent_ms, questions!inner(stem)')
     .eq('user_id', userId)
     .eq('section', section)
+    // AI-uppgifter hålls skilda från provhistoriken.
+    .is('questions.owner_user_id', null)
     .order('answered_at', { ascending: false })
     .limit(200);
   if (error) throw new HttpError(500, error.message);
@@ -474,6 +476,11 @@ export async function exportData(ctx: ServerContext, userId: string): Promise<un
   }
   const { data: streak } = await ctx.db.from('streaks').select('*').eq('user_id', userId).maybeSingle();
   out.streaks = streak;
+  // Den egna AI-instruktionen är användarens data. Nyckeln lämnas aldrig ut, bara vilken leverantör och modell.
+  const { data: aiSettings } = await ctx.db.from('user_ai_settings').select('instructions, updated_at').eq('user_id', userId).maybeSingle();
+  out.ai_settings = aiSettings;
+  const { data: aiKey } = await ctx.db.from('user_ai_keys').select('provider, model, created_at').eq('user_id', userId).maybeSingle();
+  out.ai_key = aiKey;
   return out;
 }
 

@@ -115,6 +115,8 @@ function mapMedia(rows: MediaRow[]): QuestionMedia[] {
 export async function loadQuestions(
   ctx: ServerContext,
   ids: string[],
+  /** false: behåll lagringssökvägar (t.ex. för att hämta bilderna till AI:n) i stället för signerade länkar. */
+  opts: { sign?: boolean } = {},
 ): Promise<{ questions: Question[]; passages: Passage[] }> {
   if (ids.length === 0) return { questions: [], passages: [] };
   const rows: {
@@ -172,6 +174,7 @@ export async function loadQuestions(
       media: mapMedia(p.question_media as unknown as MediaRow[]),
     }));
   }
+  if (opts.sign === false) return { questions, passages };
   const signed = await signAll(ctx, [...questions.map((q) => q.media), ...passages.map((p) => p.media)]);
   questions.forEach((q, i) => (q.media = signed[i]!));
   passages.forEach((p, i) => (p.media = signed[questions.length + i]!));
@@ -207,4 +210,37 @@ export async function bankOverview(ctx: ServerContext) {
     .is('owner_user_id', null)
     .eq('is_active', true);
   return { total: pool.length, bySection, testDataOnly: (count ?? 0) === 0 };
+}
+
+const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/webp'> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+const MAX_AI_IMAGES = 4;
+const MAX_AI_IMAGE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Hämtar frågans bilder (uppgift, figur, diagram) från lagringen som base64, så
+ * att AI:n kan läsa uppgifter som bara finns som bild. Tabeller skickas som text
+ * i stället och hoppas över här. Kastar om en bild inte går att hämta.
+ */
+export async function loadMediaImages(
+  ctx: ServerContext,
+  media: QuestionMedia[],
+): Promise<{ mediaType: 'image/png' | 'image/jpeg' | 'image/webp'; data: string }[]> {
+  const images = media.filter((m) => m.kind !== 'table' && m.path).slice(0, MAX_AI_IMAGES);
+  return Promise.all(
+    images.map(async (m) => {
+      const ext = m.path!.split('.').pop()?.toLowerCase() ?? '';
+      const mediaType = IMAGE_TYPES[ext];
+      if (!mediaType) throw new HttpError(422, 'Frågan har en bild i ett format som AI:n inte kan läsa');
+      const { data, error } = await ctx.db.storage.from('question-media').download(m.path!);
+      if (error || !data) throw new HttpError(502, 'Kunde inte hämta frågans bild');
+      const buf = Buffer.from(await data.arrayBuffer());
+      if (buf.byteLength > MAX_AI_IMAGE_BYTES) throw new HttpError(422, 'Frågans bild är för stor för AI:n');
+      return { mediaType, data: buf.toString('base64') };
+    }),
+  );
 }

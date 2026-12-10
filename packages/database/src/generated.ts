@@ -803,18 +803,38 @@ isOneToOne: false
                   ]
                 },"user_ai_keys": {
                   Row: {
-                    "ciphertext": string,"created_at": string,"iv": string,"last4": string,"provider": string,"tag": string,"updated_at": string,"user_id": string
+                    "ciphertext": string,"created_at": string,"iv": string,"last4": string,"model": string | null,"provider": string,"tag": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ciphertext": string,"created_at"?: string,"iv": string,"last4": string,"provider"?: string,"tag": string,"updated_at"?: string,"user_id": string
+                    "ciphertext": string,"created_at"?: string,"iv": string,"last4": string,"model"?: string | null,"provider"?: string,"tag": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "ciphertext"?: string,"created_at"?: string,"iv"?: string,"last4"?: string,"provider"?: string,"tag"?: string,"updated_at"?: string,"user_id"?: string
+                    "ciphertext"?: string,"created_at"?: string,"iv"?: string,"last4"?: string,"model"?: string | null,"provider"?: string,"tag"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "user_ai_keys_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_ai_settings": {
+                  Row: {
+                    "instructions": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "instructions"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "instructions"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_ai_settings_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
       referencedRelation: "profiles"

@@ -309,7 +309,7 @@ packages/ai
 └─ middleware.ts      retry m. backoff, rate limit, budget, kill-switch, loggning
 ```
 
-- Körs **endast server-side**, i Next.js-routen `/api` (`packages/server`). Serverns nyckel är en miljövariabel i Vercel. Användarnas egna nycklar sparas krypterade (AES-256-GCM) i `user_ai_keys`, som bara servern når.
+- Körs **endast server-side**, i Next.js-routen `/api` (`packages/server`). Serverns nyckel är en miljövariabel i Vercel. Användarnas egna nycklar (Claude, ChatGPT eller Gemini) sparas krypterade (AES-256-GCM) i `user_ai_keys`, som bara servern når. Leverantören väljs per användare via `createUserProvider` (`@hpq/ai/providers`).
 - **Facit är sanningskällan** för riktiga uppgifter: prompten får rätt svar som indata; AI förklarar, rättar aldrig. Svar som motsäger facit förkastas av en validator. AI-genererade uppgifter (`AI_GENERATED`) har AI:ns facit, kontrolleras med en blind lösning, är privata för användaren och hålls utanför statistik, poänguppskattning och prov.
 - **Kostnadskontroll:** förklaringar för (fråga, valt alternativ) är oberoende av användaren → cachas i `ai_evaluations` och delas mellan alla användare. Kostnad skalar med antal frågor, inte antal användare. Serverns AI har en månadsbudget med kill-switch; AI-övning betalas med användarens egen nyckel.
 - **Dataminimering:** AI får aldrig e-post, namn eller rå profil.

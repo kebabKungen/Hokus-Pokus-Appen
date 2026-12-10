@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ProfileUpdate } from '@hpq/types';
-import { AiKeyCard } from '@/components/AiPractice';
+import { AiInstructionsCard, AiKeyCard } from '@/components/AiPractice';
 import { AppShell } from '@/components/AppShell';
 import { ErrorBox, Loading, TopBar } from '@/components/ui';
 import { getApi } from '@/lib/api';
@@ -110,6 +110,7 @@ function Settings() {
         <button className="btn block">Spara</button>
       </form>
       <AiKeyCard />
+      <AiInstructionsCard />
       <div className="card stack-sm">
         <div className="bold">Byt lösenord</div>
         <input className="input" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nytt lösenord (minst 8 tecken)" />

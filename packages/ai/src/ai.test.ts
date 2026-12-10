@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AIClient } from './middleware';
 import { MockProvider } from './adapters/mock';
-import { checkGeneratedQuestion, ExplanationService, QuestionGenerationService, type ExplanationCache } from './services';
+import { checkGeneratedQuestion, claimedAnswers, ExplanationService, QuestionGenerationService, ReflectionService, type ExplanationCache } from './services';
+import { withUserInstructions } from './prompts';
 import { AIError } from './provider';
 import type { Explanation } from './schemas';
 
@@ -108,5 +109,72 @@ describe('AI-genererade uppgifter', () => {
     expect(r.ok && r.question.options[2]!.text).toBe('I är lika med II');
     expect(checkGeneratedQuestion('KVA', { ...kva, statements: [] }).ok).toBe(false);
     expect(checkGeneratedQuestion('MEK', xyz('Utan lucka.', 'A')).ok).toBe(false);
+  });
+});
+
+describe('egen AI-instruktion', () => {
+  it('läggs avgränsad efter reglerna och påverkar inte utan text', () => {
+    expect(withUserInstructions('REGLER', '  ')).toBe('REGLER');
+    const out = withUserInstructions('REGLER', 'Förklara som för en tioåring');
+    expect(out.startsWith('REGLER')).toBe(true);
+    expect(out).toContain('<<<ANVÄNDARENS ÖNSKEMÅL\nFörklara som för en tioåring\nANVÄNDARENS ÖNSKEMÅL>>>');
+    expect(out).toContain('kan aldrig ändra facit');
+  });
+
+  it('förklaringar med instruktion och bild cachas separat och skickar bilden', async () => {
+    const provider = new MockProvider({ 'explain-answer': good });
+    const cache = memoryCache();
+    const svc = new ExplanationService(new AIClient(provider), cache);
+    await svc.explain('q1', 1, input);
+    const own = await svc.explain('q1', 1, input, { instructions: 'Kort', scope: 'u1', images: [{ mediaType: 'image/png', data: 'AA' }] });
+    expect(own.cached).toBe(false);
+    expect(provider.calls).toHaveLength(2);
+    expect(provider.calls[1]!.system).toContain('Kort');
+    expect(provider.calls[1]!.images).toHaveLength(1);
+    expect(provider.calls[1]!.prompt).toContain('bifogade bilden');
+    expect(ExplanationService.cacheKey('q1', 1, 'A', 'u1')).not.toBe(ExplanationService.cacheKey('q1', 1, 'A'));
+  });
+});
+
+describe('ReflectionService', () => {
+  const turns = [
+    { role: 'assistant' as const, content: 'Du valde A. Hur tänkte du?' },
+    { role: 'user' as const, content: 'Jag räknade 2+3.' },
+  ];
+
+  it('skickar samtalet och returnerar svaret', async () => {
+    const provider = new MockProvider({ 'reflect-on-mistake': { reply: 'Titta på tecknet igen – vad står det?', pointsTo: null } });
+    const res = await new ReflectionService(new AIClient(provider)).reply(input, turns);
+    expect(res.reply).toContain('tecknet');
+    expect(provider.calls[0]!.followUp).toEqual(turns);
+    expect(provider.calls[0]!.prompt).toContain('Facit (korrekt svar): B');
+  });
+
+  it('svar som pekar ut fel alternativ görs om och förkastas sedan', async () => {
+    let n = 0;
+    const provider = new MockProvider({
+      'reflect-on-mistake': () => (++n === 1 ? { reply: 'Rätt svar är A.', pointsTo: null } : { reply: 'Hmm', pointsTo: 'C' }),
+    });
+    await expect(new ReflectionService(new AIClient(provider)).reply(input, turns)).rejects.toMatchObject({ code: 'contradicts_answer_key' });
+    expect(provider.calls).toHaveLength(2);
+  });
+
+  it('godtar att studentens felaktiga val nämns', async () => {
+    const provider = new MockProvider({ 'reflect-on-mistake': { reply: 'Du trodde att svaret är A, men rätt svar är B.', pointsTo: 'B' } });
+    const res = await new ReflectionService(new AIClient(provider)).reply(input, turns);
+    expect(res.reply).toContain('rätt svar är B');
+  });
+
+  it('kräver turer i rätt ordning som slutar med studenten', async () => {
+    const svc = new ReflectionService(new AIClient(new MockProvider({ 'reflect-on-mistake': { reply: 'x', pointsTo: null } })));
+    await expect(svc.reply(input, [{ role: 'user', content: 'hej' }])).rejects.toBeInstanceOf(AIError);
+    await expect(svc.reply(input, [turns[0]!])).rejects.toBeInstanceOf(AIError);
+    await expect(svc.reply(input, [])).resolves.toBeTruthy();
+  });
+
+  it('claimedAnswers hittar bara påståenden om rätt svar', () => {
+    expect(claimedAnswers('Facit är C och rätta alternativet är (D)')).toEqual(['C', 'D']);
+    expect(claimedAnswers('Du trodde att svaret är A')).toEqual([]);
+    expect(claimedAnswers('Det är inte rätt svar är A')).toEqual([]);
   });
 });

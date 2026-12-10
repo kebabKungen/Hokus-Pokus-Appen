@@ -6,7 +6,9 @@ import { OfflineError, uuid } from '@hpq/core';
 import { formatClock, type AchievementUnlock, type AnswerEvent, type SessionPayload } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Mascot } from '@/components/Mascot';
+import { useAiEnabled } from '@/components/Explain';
 import { QuestionView } from '@/components/QuestionView';
+import { Reflect } from '@/components/Reflect';
 import { AchievementToasts, Bar, ErrorBox, Loading } from '@/components/ui';
 import { getApi, getOutbox } from '@/lib/api';
 import { useData } from '@/lib/use-data';
@@ -56,6 +58,7 @@ function PracticePlayer({ s }: { s: SessionPayload }) {
   const [xp, setXp] = useState(0);
   const [toasts, setToasts] = useState<AchievementUnlock[]>([]);
   const shownAt = useRef(Date.now());
+  const ai = useAiEnabled();
   const q = qById.get(order[index] ?? '');
   const passage = q?.passageId ? s.passages.find((p) => p.id === q.passageId) : undefined;
 
@@ -157,6 +160,9 @@ function PracticePlayer({ s }: { s: SessionPayload }) {
         disabled={!!feedback || busy}
       />
       {error && <p className="error" role="alert">{error}</p>}
+      {feedback && !feedback.ok && !feedback.offline && ai && q.provenance !== 'AI_GENERATED' && (
+        <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
+      )}
       {!feedback ? (
         <button className="btn block" disabled={!selected || busy} onClick={check}>
           {busy ? 'Rättar…' : 'Kontrollera'}

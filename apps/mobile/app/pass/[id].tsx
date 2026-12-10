@@ -10,7 +10,9 @@ import { formatClock, type AnswerEvent, type SessionPayload } from '@hpq/types';
 import { spacing } from '@hpq/ui';
 import { Bar, Button, Card, Choice, ErrorView, Loading, Mascot, Pill, Row, T, styles } from '@/components';
 import { getApi, outbox } from '@/client';
+import { useAiEnabled } from '@/Explain';
 import { QuestionView } from '@/QuestionView';
+import { Reflect } from '@/Reflect';
 import { useColors } from '@/theme';
 
 const MAX_MS = 60 * 60 * 1000;
@@ -49,6 +51,7 @@ function Practice({ s }: { s: SessionPayload }) {
   const [xp, setXp] = useState(0);
   const shownAt = useRef(Date.now());
   const scroll = useRef<ScrollViewInstance>(null);
+  const ai = useAiEnabled();
   const q = s.questions.find((x) => x.id === order[index]);
 
   const finish = useCallback(async () => {
@@ -146,6 +149,9 @@ function Practice({ s }: { s: SessionPayload }) {
           disabled={!!fb || busy}
         />
         {error && <T color={c.danger}>{error}</T>}
+        {fb && !fb.ok && !fb.offline && ai && q.provenance !== 'AI_GENERATED' && (
+          <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
+        )}
       </ScrollView>
       {!fb ? (
         <View style={{ padding: spacing.lg }}>

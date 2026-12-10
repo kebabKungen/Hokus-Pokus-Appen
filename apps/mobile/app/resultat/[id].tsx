@@ -6,6 +6,7 @@ import { Bar, Button, Card, ErrorView, Loading, Mascot, Row, Screen, SectionPill
 import { getApi } from '@/client';
 import { Explain, useAiEnabled } from '@/Explain';
 import { QuestionView } from '@/QuestionView';
+import { Reflect } from '@/Reflect';
 import { useStartSession } from '@/start';
 import { useColors } from '@/theme';
 import { useData } from '@/use-data';
@@ -106,6 +107,9 @@ export default function Result() {
               />
             )}
             {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
+            {open === q.id && ai && item.selectedOptionId && !item.isCorrect && q.provenance !== 'AI_GENERATED' && (
+              <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
+            )}
           </Card>
         );
       })}

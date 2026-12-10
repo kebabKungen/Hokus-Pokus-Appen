@@ -7,19 +7,22 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./anthropic": "./src/adapters/anthropic.ts"
+    "./anthropic": "./src/adapters/anthropic.ts",
+    "./providers": "./src/adapters/index.ts"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@google/genai": "^3.9.0",
     "@hpq/types": "workspace:*",
-    "zod": "^4.6.7",
-    "@anthropic-ai/sdk": "^1.18.0"
+    "openai": "^7.72.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "vitest": "^5.1.2",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

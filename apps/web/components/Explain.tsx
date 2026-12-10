@@ -4,7 +4,11 @@ import type { QuestionExplanation } from '@hpq/core';
 import { getApi } from '@/lib/api';
 
 let aiEnabled: Promise<boolean> | null = null;
-/** Frågar servern en gång per sidladdning om AI-förklaringar är aktiverade. */
+/** Glöm svaret, t.ex. när en AI-nyckel sparas eller tas bort. */
+export function resetAiEnabled() {
+  aiEnabled = null;
+}
+/** Frågar servern (en gång tills något ändras) om AI-hjälp är aktiverad: serverns AI eller egen nyckel. */
 export function useAiEnabled(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {

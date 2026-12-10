@@ -6,11 +6,31 @@ import type { z } from 'zod';
  *
  * KÖRS ENDAST SERVER-SIDE. API-nycklar får aldrig hamna i klientpaket.
  */
+/** Bild som skickas med första användarmeddelandet (base64 utan data:-prefix). */
+export interface AiImage {
+  mediaType: 'image/png' | 'image/jpeg' | 'image/webp';
+  data: string;
+}
+
+/** En tur i ett samtal efter det första meddelandet. */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface GenerateRequest<T> {
   /** Uppgiftstyp, används för loggning, kvoter och mock-svar. */
   task: string;
   system: string;
+  /** Första användarmeddelandet (sammanhanget). */
   prompt: string;
+  /** Bilder som hör till första meddelandet, t.ex. uppgiften som bild. */
+  images?: AiImage[];
+  /**
+   * Fortsättning på samtalet efter första meddelandet. Turerna växlar och börjar
+   * med assistenten; sista turen är användarens.
+   */
+  followUp?: ChatTurn[];
   schema: z.ZodType<T>;
   maxTokens?: number;
   /** Pseudonymiserat användar-ID för kvoter (aldrig e-post/namn). */
@@ -32,6 +52,15 @@ export interface GenerateResult<T> {
 export interface AIProvider {
   readonly name: string;
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
+}
+
+/** Leverantör med användarens egen nyckel. */
+export interface KeyedAIProvider extends AIProvider {
+  /**
+   * Listar textmodeller som nyckeln når, nyast först. Fungerar också som
+   * nyckelkontroll: en ogiltig nyckel ger AIError('invalid_key'). Kostar inga tokens.
+   */
+  listModels(): Promise<string[]>;
 }
 
 export class AIError extends Error {

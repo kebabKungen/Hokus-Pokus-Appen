@@ -249,7 +249,14 @@ export async function progressSnapshot(ctx: ServerContext, userId: string): Prom
       ctx.db.from('user_statistics').select('section, answers, correct').eq('user_id', userId).range(from, to),
     ),
     fetchAll((from, to) =>
-      ctx.db.from('practice_sessions').select('mode, summary').eq('user_id', userId).eq('state', 'completed').range(from, to),
+      ctx.db
+        .from('practice_sessions')
+        .select('mode, summary')
+        .eq('user_id', userId)
+        .eq('state', 'completed')
+        // AI-övning ger varken XP eller prestationer.
+        .neq('mode', 'ai_practice')
+        .range(from, to),
     ),
     ctx.db.from('streaks').select('current, longest').eq('user_id', userId).maybeSingle(),
     loadProfileRow(ctx, userId),

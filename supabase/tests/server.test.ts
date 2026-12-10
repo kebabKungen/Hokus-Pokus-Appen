@@ -291,12 +291,12 @@ describe('API', () => {
     const open = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 3, sections: ['ORD'] });
     expect((await call(open.body.questions[0]!.id, open.body.id)).status).toBe(409);
 
-    // Frågor med bild kan AI:n inte se.
+    // Frågans bild skickas med till AI:n; går den inte att hämta blir det ett tydligt fel.
     const q = open.body.questions[1]!;
     await answerAll({ ...open.body, questions: [q] });
     await db.query(`insert into question_media (question_id, kind, storage_path, alt) values ($1, 'image', 'x/y.png', 'figur')`, [q.id]);
     try {
-      expect((await call(q.id, open.body.id)).status).toBe(422);
+      expect((await call(q.id, open.body.id)).status).toBe(502);
     } finally {
       await db.query(`delete from question_media where question_id = $1`, [q.id]);
     }
@@ -345,7 +345,7 @@ describe('API', () => {
       difficulty: 'easy',
     });
     let batch = 0;
-    const provider = (apiKey: string) => {
+    const provider = (_provider: string, apiKey: string) => {
       seenKeys.push(apiKey);
       const mock = new MockProvider({
         'generate-questions': () => ({
@@ -359,8 +359,9 @@ describe('API', () => {
         }),
       });
       return Object.assign(mock, {
-        verifyKey: async () => {
+        listModels: async () => {
           if (apiKey.startsWith('sk-ant-bad')) throw new AIError('nej', 'invalid_key');
+          return ['claude-opus-5-5', 'claude-haiku-5-5'];
         },
       });
     };
@@ -372,12 +373,12 @@ describe('API', () => {
     expect((await api<AiKeyStatus>('GET', '/ai-key')).body.available).toBe(false);
     expect((await api('PUT', '/ai-key', { apiKey: goodKey })).status).toBe(503);
 
-    expect((await call<AiKeyStatus>('GET', '/ai-key')).body).toEqual({ available: true, configured: false, provider: null, last4: null });
+    expect((await call<AiKeyStatus>('GET', '/ai-key')).body).toEqual({ available: true, configured: false, provider: null, model: null, last4: null });
     expect((await call('POST', '/ai-questions', { section: 'XYZ' })).status).toBe(400);
     expect((await call('PUT', '/ai-key', { apiKey: 'inte-en-nyckel-alls-123456' })).status).toBe(400);
     expect((await call('PUT', '/ai-key', { apiKey: 'sk-ant-bad-0123456789abcdef' })).status).toBe(400);
     const saved = await call<AiKeyStatus>('PUT', '/ai-key', { apiKey: goodKey });
-    expect(saved.body).toEqual({ available: true, configured: true, provider: 'anthropic', last4: goodKey.slice(-4) });
+    expect(saved.body).toEqual({ available: true, configured: true, provider: 'anthropic', model: 'claude-opus-5-5', last4: goodKey.slice(-4) });
 
     // Bara chiffertext i databasen; nyckeln finns inte i profil eller export.
     const row = await db.query('select ciphertext, iv, tag from user_ai_keys where user_id = $1', [userId]);
@@ -437,6 +438,143 @@ describe('API', () => {
     expect((await call<AiKeyStatus>('DELETE', '/ai-key')).body.configured).toBe(false);
     const left = await db.query('select count(*)::int as n from user_ai_keys where user_id = $1', [userId]);
     expect(left.rows[0].n).toBe(0);
+  });
+
+  it('fler AI-leverantörer, egen instruktion och reflektion efter fel svar (med bild)', async () => {
+    const created: { provider: string; apiKey: string; model: string }[] = [];
+    const calls: GenerateRequest<unknown>[] = [];
+    const lists: Record<string, string[]> = {
+      anthropic: ['claude-opus-5-5'],
+      openai: ['gpt-6-nano', 'gpt-6.2-sol', 'gpt-6.1-terra'],
+      google: ['gemini-4-pro', 'gemini-4-flash'],
+    };
+    let reply = { reply: 'Du valde fel. Vad händer om du räknar baklänges?', pointsTo: null as string | null };
+    const provider = (p: 'anthropic' | 'openai' | 'google', apiKey: string, model: string) => {
+      created.push({ provider: p, apiKey, model });
+      const mock = new MockProvider({
+        'reflect-on-mistake': () => reply,
+        'explain-answer': (req: GenerateRequest<unknown>) => ({
+          correctOptionLabel: /Facit \(korrekt svar\): ([A-E])/.exec(req.prompt)![1],
+          summary: 'Så här',
+          steps: [],
+          whyOthersAreWrong: [],
+          tip: null,
+        }),
+      });
+      const orig = mock.generate.bind(mock);
+      mock.generate = (async (req: GenerateRequest<unknown>) => {
+        calls.push(req);
+        return orig(req);
+      }) as typeof mock.generate;
+      return Object.assign(mock, { listModels: async () => lists[p]! });
+    };
+    const aiCtx: ServerContext = { ...ctx, userKeySecret: randomBytes(32).toString('base64'), userAiProvider: provider };
+    const call = <T>(method: string, path: string, body?: unknown) =>
+      handleApi(aiCtx, { method, path, authorization: `Bearer ${token}`, body }) as Promise<{ status: number; body: T }>;
+
+    // ChatGPT: formatkontroll per leverantör och förvald modell (inte den minsta).
+    const bad = await call<{ error: string }>('PUT', '/ai-key', { provider: 'openai', apiKey: 'sk-ant-api03-abcdefghijklmnop' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toMatch(/ChatGPT/);
+    const oa = await call<AiKeyStatus>('PUT', '/ai-key', { provider: 'openai', apiKey: 'sk-proj-abcdefghijklmnopqrst' });
+    expect(oa.body).toMatchObject({ configured: true, provider: 'openai', model: 'gpt-6.2-sol', last4: 'qrst' });
+    expect((await call<{ models: string[] }>('GET', '/ai-key/models')).body.models).toEqual(lists.openai);
+    expect((await call('PUT', '/ai-key/model', { model: 'gpt-finns-inte' })).status).toBe(400);
+    expect((await call<AiKeyStatus>('PUT', '/ai-key/model', { model: 'gpt-6.1-terra' })).body.model).toBe('gpt-6.1-terra');
+
+    // Gemini med vald modell ersätter nyckeln.
+    const gm = await call<AiKeyStatus>('PUT', '/ai-key', { provider: 'google', apiKey: 'AIzaSyA1234567890abcdefghijklmn', model: 'gemini-4-flash' });
+    expect(gm.body).toMatchObject({ provider: 'google', model: 'gemini-4-flash' });
+    const keyRows = await db.query('select provider, model from user_ai_keys where user_id = $1', [userId]);
+    expect(keyRows.rows).toEqual([{ provider: 'google', model: 'gemini-4-flash' }]);
+
+    // Egen instruktion: sparas, högst 1000 tecken, lämnas ut i exporten men inte i profilen.
+    expect((await call('PUT', '/ai-instructions', { instructions: 'x'.repeat(1001) })).status).toBe(400);
+    const instr = 'Förklara kort och använd vardagliga exempel.';
+    expect((await call<{ instructions: string }>('PUT', '/ai-instructions', { instructions: `  ${instr} ` })).body.instructions).toBe(instr);
+    expect((await call<{ instructions: string }>('GET', '/ai-instructions')).body.instructions).toBe(instr);
+    expect(JSON.stringify((await call('GET', '/profile')).body)).not.toContain(instr);
+    const exported = (await call<{ ai_settings: { instructions: string }; ai_key: Record<string, unknown> }>('GET', '/export')).body;
+    expect(exported.ai_settings.instructions).toBe(instr);
+    expect(Object.keys(exported.ai_key).sort()).toEqual(['created_at', 'model', 'provider']);
+
+    // Ett pass med en bildfråga: svara fel på första, rätt på andra, lämna tredje.
+    const s = await call<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 3, sections: ['XYZ'] });
+    const [q1, q2, q3] = s.body.questions;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const path = `test/${randomUUID()}.png`;
+    const up = await ctx.db.storage.from('question-media').upload(path, png, { contentType: 'image/png' });
+    expect(up.error).toBeNull();
+    await db.query(`insert into question_media (question_id, kind, storage_path, alt, position) values ($1, 'image', $2, 'uppgift', 9)`, [q1!.id, path]);
+    const right1 = await keyFor(q1!.id);
+    const answers: AnswerEvent[] = [
+      { q: q1!, opt: q1!.options.find((o) => o.id !== right1)!.id },
+      { q: q2!, opt: await keyFor(q2!.id) },
+    ].map(({ q, opt }) => ({
+      id: randomUUID(),
+      sessionId: s.body.id,
+      questionId: q.id,
+      questionVersion: q.version,
+      selectedOptionId: opt,
+      timeSpentMs: 20000,
+      answeredAt: clock.toISOString(),
+    }));
+    expect((await call('POST', '/answers', { answers })).status).toBe(200);
+
+    // Reflektion bara efter fel svar.
+    expect((await call('POST', `/sessions/${s.body.id}/reflect`, { questionId: q2!.id })).status).toBe(409);
+    expect((await call('POST', `/sessions/${s.body.id}/reflect`, { questionId: q3!.id })).status).toBe(409);
+    const xpBefore = await db.query('select xp_total from profiles where id = $1', [userId]);
+    const first = await call<{ reply: string }>('POST', `/sessions/${s.body.id}/reflect`, { questionId: q1!.id });
+    expect(first.body).toMatchObject({ reply: reply.reply });
+    const r1 = calls.at(-1)!;
+    expect(r1.task).toBe('reflect-on-mistake');
+    expect(r1.images).toEqual([{ mediaType: 'image/png', data: png.toString('base64') }]);
+    expect(r1.system).toContain(instr);
+    expect(created.at(-1)).toMatchObject({ provider: 'google', model: 'gemini-4-flash' });
+
+    // Andra turen skickar med samtalet; felaktig ordning och för långa samtal nekas.
+    const turns = [
+      { role: 'assistant', content: first.body.reply },
+      { role: 'user', content: 'Jag räknade fel på tecknet.' },
+    ];
+    expect((await call('POST', `/sessions/${s.body.id}/reflect`, { questionId: q1!.id, messages: turns })).status).toBe(200);
+    expect(calls.at(-1)!.followUp).toEqual(turns);
+    expect((await call('POST', `/sessions/${s.body.id}/reflect`, { questionId: q1!.id, messages: [turns[1]] })).status).toBe(400);
+    const tooLong = Array.from({ length: 14 }, (_, i) => ({ role: i % 2 ? 'user' : 'assistant', content: 'x' }));
+    expect((await call('POST', `/sessions/${s.body.id}/reflect`, { questionId: q1!.id, messages: tooLong })).status).toBe(400);
+
+    // Ett svar som pekar ut fel alternativ som rätt visas aldrig.
+    const wrongLabel = q1!.options.find((o) => o.id !== right1)!.label;
+    reply = { reply: `Rätt svar är ${wrongLabel}.`, pointsTo: null };
+    const contra = await call<{ error: string }>('POST', `/sessions/${s.body.id}/reflect`, { questionId: q1!.id });
+    expect(contra.status).toBe(502);
+    expect(contra.body.error).toMatch(/facit/);
+
+    // Reflektion ger ingen XP.
+    const xpAfter = await db.query('select xp_total from profiles where id = $1', [userId]);
+    expect(xpAfter.rows[0].xp_total).toBe(xpBefore.rows[0].xp_total);
+
+    // Förklaring av bildfrågan: bilden skickas med och cachen är egen för användarens modell och instruktion.
+    const n = calls.length;
+    const ex = await call<QuestionExplanation>('POST', `/sessions/${s.body.id}/explain`, { questionId: q1!.id });
+    expect(ex.status).toBe(200);
+    expect(calls).toHaveLength(n + 1);
+    expect(calls.at(-1)!.images).toHaveLength(1);
+    expect(calls.at(-1)!.system).toContain(instr);
+    await call('POST', `/sessions/${s.body.id}/explain`, { questionId: q1!.id });
+    expect(calls).toHaveLength(n + 1);
+    const cacheRows = await db.query(`select cache_key, cost_usd from ai_evaluations where question_id = $1 and kind = 'explanation'`, [q1!.id]);
+    expect(cacheRows.rows.every((r) => /:[0-9a-f]{16}$/.test(r.cache_key) && Number(r.cost_usd) === 0)).toBe(true);
+    // Med en annan instruktion skapas en ny förklaring.
+    await call('PUT', '/ai-instructions', { instructions: 'Var mycket utförlig.' });
+    await call('POST', `/sessions/${s.body.id}/explain`, { questionId: q1!.id });
+    expect(calls).toHaveLength(n + 2);
+
+    await call('POST', `/sessions/${s.body.id}/abandon`);
+    await ctx.db.storage.from('question-media').remove([path]);
+    await db.query('delete from question_media where storage_path = $1', [path]);
+    await call('DELETE', '/ai-key');
   });
 
   it('raderar kontot', async () => {

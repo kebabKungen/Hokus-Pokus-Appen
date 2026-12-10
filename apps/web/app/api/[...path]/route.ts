@@ -1,5 +1,6 @@
 import { AIClient } from '@hpq/ai';
 import { AnthropicProvider } from '@hpq/ai/anthropic';
+import { createUserProvider } from '@hpq/ai/providers';
 import { createAdminClient } from '@hpq/database';
 import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
 
@@ -23,7 +24,7 @@ function context(): ServerContext {
       ...aiConfig(),
       // Egna AI-nycklar krypteras med en hemlighet som bara finns i serverns miljö.
       userKeySecret: process.env.USER_KEY_ENCRYPTION_SECRET || undefined,
-      userAiProvider: (apiKey) => new AnthropicProvider({ apiKey, model: process.env.USER_AI_MODEL || undefined }),
+      userAiProvider: createUserProvider,
     };
   }
   return ctx;
