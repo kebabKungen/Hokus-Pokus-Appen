@@ -11,8 +11,12 @@ import { useData } from '@/lib/use-data';
 function ProfileView() {
   const { data, error, loading, reload } = useData(async () => {
     const api = getApi();
-    const [profile, sessions] = await Promise.all([api.getProfile(), api.listSessions()]);
-    return { profile, sessions };
+    const [profile, sessions, admin] = await Promise.all([
+      api.getProfile(),
+      api.listSessions(),
+      api.adminStatus().catch(() => ({ isAdmin: false })),
+    ]);
+    return { profile, sessions, isAdmin: admin.isAdmin };
   });
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? ''} retry={reload} />;
@@ -35,6 +39,7 @@ function ProfileView() {
         <div className="row" style={{ justifyContent: 'center' }}>
           <Link href="/butik" className="btn">🛍️ Butik</Link>
           <Link href="/installningar" className="btn secondary">Inställningar</Link>
+          {data.isAdmin && <Link href="/admin" className="btn secondary">🛡️ Admin</Link>}
         </div>
       </div>
       <div className="card stack-sm">

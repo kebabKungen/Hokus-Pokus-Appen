@@ -117,5 +117,10 @@ export function createApiClient(opts: ApiClientOptions): Api {
     saveQuestion: (input) => request('POST', '/saved', input, 120_000),
     updateSavedNote: (questionId, note) => request('PATCH', `/saved/${encodeURIComponent(questionId)}`, { note }),
     removeSaved: (questionId) => request('DELETE', `/saved/${encodeURIComponent(questionId)}`),
+    adminStatus: () => request('GET', '/admin/me'),
+    adminListUsers: () => request('GET', '/admin/users'),
+    adminAddUser: (email) => request('POST', '/admin/users', { email }),
+    adminResetPassword: (email) => request('POST', `/admin/users/${encodeURIComponent(email)}/reset-password`, {}),
+    adminRemoveAccess: (email) => request('DELETE', `/admin/users/${encodeURIComponent(email)}`),
   };
 }

@@ -101,6 +101,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"allowed_emails": {
+                  Row: {
+                    "added_by": string | null,"created_at": string,"email": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"created_at"?: string,"email": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"created_at"?: string,"email"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"answer_keys": {
                   Row: {
                     "correct_option_id": string,"notes": string | null,"question_id": string,"question_version": number,"source": Database["public"]['Enums']["answer_key_source"],"verified_at": string | null

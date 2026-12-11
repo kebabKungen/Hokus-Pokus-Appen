@@ -418,6 +418,35 @@ export interface SaveQuestionInput {
   note?: string | null;
 }
 
+/** En adress med åtkomst i adminpanelen (issue #15). */
+export interface AdminUser {
+  email: string;
+  /** env: ALLOWED_EMAILS/ADMIN_EMAILS i Vercel (kan inte tas bort här). app: tillagd av admin. */
+  source: 'env' | 'app';
+  isAdmin: boolean;
+  accountExists: boolean;
+  createdAt: string | null;
+  lastSignInAt: string | null;
+  /** När admin gav åtkomst (bara source app). */
+  addedAt: string | null;
+}
+
+export interface AdminUsersData {
+  users: AdminUser[];
+}
+
+export interface AdminAddResult {
+  user: AdminUser;
+  /** Startlösenordet – visas en gång. null när kontot redan fanns (åtkomsten lades tillbaka). */
+  password: string | null;
+}
+
+export interface AdminResetResult {
+  email: string;
+  /** Det nya lösenordet – visas en gång. */
+  password: string;
+}
+
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
@@ -469,4 +498,9 @@ export interface Api {
   saveQuestion(input: SaveQuestionInput): Promise<SavedQuestionItem>;
   updateSavedNote(questionId: string, note: string | null): Promise<{ ok: true }>;
   removeSaved(questionId: string): Promise<{ ok: true }>;
+  adminStatus(): Promise<{ isAdmin: boolean }>;
+  adminListUsers(): Promise<AdminUsersData>;
+  adminAddUser(email: string): Promise<AdminAddResult>;
+  adminResetPassword(email: string): Promise<AdminResetResult>;
+  adminRemoveAccess(email: string): Promise<{ ok: true }>;
 }

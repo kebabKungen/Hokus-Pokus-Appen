@@ -21,6 +21,8 @@ function context(): ServerContext {
       db: createAdminClient(url, key),
       now: () => new Date(),
       allowedEmails: parseAllowedEmails(process.env.ALLOWED_EMAILS),
+      // Adminkonton (issue #15). Sätts bara i Vercel, aldrig i repot.
+      adminEmails: parseAllowedEmails(process.env.ADMIN_EMAILS),
       ...aiConfig(),
       // Egna AI-nycklar krypteras med en hemlighet som bara finns i serverns miljö.
       userKeySecret: process.env.USER_KEY_ENCRYPTION_SECRET || undefined,

@@ -11,6 +11,8 @@ export interface ServerContext {
    * släpps alla inloggade in (endast för lokal utveckling och tester).
    */
   allowedEmails?: string[];
+  /** Adminkonton (gemener, ADMIN_EMAILS). Admin har alltid åtkomst och når adminpanelen (issue #15). */
+  adminEmails?: string[];
   /** AI-klient (budget, kvoter). Saknas den är AI-funktionerna avstängda. */
   ai?: AIClient;
   /** Månadsbudget för AI i USD (summeras från ai_evaluations). */
@@ -74,8 +76,27 @@ export async function authenticate(ctx: ServerContext, authorization: string | n
   if (!token) throw new HttpError(401, 'Inte inloggad');
   const { data, error } = await ctx.db.auth.getUser(token);
   if (error || !data.user) throw new HttpError(401, 'Ogiltig eller utgången inloggning');
-  if (ctx.allowedEmails && !isAllowedEmail(ctx.allowedEmails, data.user.email)) {
+  if (ctx.allowedEmails && !(await hasAccess(ctx, data.user.email))) {
     throw new HttpError(403, 'Det här kontot har inte behörighet till appen');
   }
   return data.user.id;
+}
+
+/** Sant om adressen är admin (ADMIN_EMAILS). */
+export function isAdminEmail(ctx: ServerContext, email: string | undefined | null): boolean {
+  return !!ctx.adminEmails && isAllowedEmail(ctx.adminEmails, email);
+}
+
+/**
+ * Åtkomst: adressen finns i ALLOWED_EMAILS, är admin eller har lagts till av admin
+ * (tabellen allowed_emails). Tabellen slås bara upp när miljön inte räcker.
+ */
+export async function hasAccess(ctx: ServerContext, email: string | undefined | null): Promise<boolean> {
+  if (!ctx.allowedEmails) return true;
+  if (isAllowedEmail(ctx.allowedEmails, email) || isAdminEmail(ctx, email)) return true;
+  const e = (email ?? '').toLowerCase();
+  if (!e.includes('@')) return false;
+  const { data, error } = await ctx.db.from('allowed_emails').select('email').eq('email', e).maybeSingle();
+  if (error) throw new HttpError(500, error.message);
+  return !!data;
 }

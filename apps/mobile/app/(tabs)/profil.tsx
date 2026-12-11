@@ -9,8 +9,12 @@ import { setAppearance } from '@/theme';
 
 export default function Profile() {
   const { data, error, loading, reload } = useData(async () => {
-    const [profile, sessions] = await Promise.all([getApi().getProfile(), getApi().listSessions()]);
-    return { profile, sessions };
+    const [profile, sessions, admin] = await Promise.all([
+      getApi().getProfile(),
+      getApi().listSessions(),
+      getApi().adminStatus().catch(() => ({ isAdmin: false })),
+    ]);
+    return { profile, sessions, isAdmin: admin.isAdmin };
   });
   if (loading && !data) return <Loading />;
   if (!data) return <Screen><ErrorView message={error ?? ''} retry={reload} /></Screen>;
@@ -28,6 +32,7 @@ export default function Profile() {
         </Row>
         <Button title="🛍️ Butik" onPress={() => router.push('/butik')} />
         <Button variant="secondary" title="Inställningar" onPress={() => router.push('/installningar')} />
+        {data.isAdmin && <Button variant="secondary" title="🛡️ Admin" onPress={() => router.push('/admin')} />}
       </Card>
       <Card>
         <T bold>Senaste passen</T>

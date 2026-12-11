@@ -18,6 +18,7 @@ import {
   setAiModel,
   setAiModelSchema,
 } from './ai-practice';
+import { adminAddSchema, adminAddUser, adminListUsers, adminRemoveAccess, adminResetPassword, adminStatus } from './admin';
 import { getAnalysis } from './analysis';
 import { buyItem, buyItemSchema, equipItem, equipItemSchema, getShop } from './shop';
 import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
@@ -67,6 +68,11 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
       return equipItem(c, u, slot, code);
     },
   },
+  { method: 'GET', pattern: /^\/admin\/me$/, handler: (c, u) => adminStatus(c, u) },
+  { method: 'GET', pattern: /^\/admin\/users$/, handler: (c, u) => adminListUsers(c, u) },
+  { method: 'POST', pattern: /^\/admin\/users$/, handler: (c, u, _p, b) => adminAddUser(c, u, parseWithMessage(adminAddSchema, b)) },
+  { method: 'POST', pattern: /^\/admin\/users\/([^/]+)\/reset-password$/, handler: (c, u, p) => adminResetPassword(c, u, p[0]!) },
+  { method: 'DELETE', pattern: /^\/admin\/users\/([^/]+)$/, handler: (c, u, p) => adminRemoveAccess(c, u, p[0]!) },
   { method: 'GET', pattern: /^\/saved$/, handler: (c, u) => listSaved(c, u) },
   { method: 'GET', pattern: /^\/saved\/ids$/, handler: (c, u) => savedIds(c, u) },
   { method: 'POST', pattern: /^\/saved$/, handler: (c, u, _p, b) => saveQuestion(c, u, parseWithMessage(saveQuestionSchema, b)) },
