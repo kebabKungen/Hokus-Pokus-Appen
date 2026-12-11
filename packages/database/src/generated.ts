@@ -361,14 +361,14 @@ isOneToOne: false
                   ]
                 },"friend_cheers": {
                   Row: {
-                    "created_at": string,"from_user": string,"id": string,"local_date": string,"to_user": string
+                    "created_at": string,"emote": string | null,"from_user": string,"id": string,"local_date": string,"to_user": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"from_user": string,"id"?: string,"local_date": string,"to_user": string
+                    "created_at"?: string,"emote"?: string | null,"from_user": string,"id"?: string,"local_date": string,"to_user": string
                   }
                   Update: {
-                    "created_at"?: string,"from_user"?: string,"id"?: string,"local_date"?: string,"to_user"?: string
+                    "created_at"?: string,"emote"?: string | null,"from_user"?: string,"id"?: string,"local_date"?: string,"to_user"?: string
                   }
                   Relationships: [
                     {
@@ -621,14 +621,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "appearance": Json | null,"avatar_path": string | null,"created_at": string,"daily_goal_questions": number,"display_name": string | null,"exam_date": string | null,"hide_from_global": boolean,"id": string,"is_admin": boolean,"onboarding_completed": boolean,"privacy_level": Database["public"]['Enums']["privacy_level"],"reminder_time": string | null,"reminders_enabled": boolean,"target_score": number,"theme": string,"timezone": string,"updated_at": string,"username": string,"xp_total": number
+                    "appearance": Json | null,"avatar_path": string | null,"cosmetics": NonNullable<Json>,"created_at": string,"daily_goal_questions": number,"display_name": string | null,"exam_date": string | null,"hide_from_global": boolean,"id": string,"is_admin": boolean,"onboarding_completed": boolean,"privacy_level": Database["public"]['Enums']["privacy_level"],"reminder_time": string | null,"reminders_enabled": boolean,"target_score": number,"theme": string,"timezone": string,"updated_at": string,"username": string,"xp_total": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "appearance"?: Json | null,"avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id": string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username": string,"xp_total"?: number
+                    "appearance"?: Json | null,"avatar_path"?: string | null,"cosmetics"?: NonNullable<Json>,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id": string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username": string,"xp_total"?: number
                   }
                   Update: {
-                    "appearance"?: Json | null,"avatar_path"?: string | null,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id"?: string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username"?: string,"xp_total"?: number
+                    "appearance"?: Json | null,"avatar_path"?: string | null,"cosmetics"?: NonNullable<Json>,"created_at"?: string,"daily_goal_questions"?: number,"display_name"?: string | null,"exam_date"?: string | null,"hide_from_global"?: boolean,"id"?: string,"is_admin"?: boolean,"onboarding_completed"?: boolean,"privacy_level"?: Database["public"]['Enums']["privacy_level"],"reminder_time"?: string | null,"reminders_enabled"?: boolean,"target_score"?: number,"theme"?: string,"timezone"?: string,"updated_at"?: string,"username"?: string,"xp_total"?: number
                   }
                   Relationships: [
                     
@@ -907,6 +907,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"user_items": {
+                  Row: {
+                    "acquired_at": string,"item_code": string,"price": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acquired_at"?: string,"item_code": string,"price": number,"user_id": string
+                  }
+                  Update: {
+                    "acquired_at"?: string,"item_code"?: string,"price"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_items_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_statistics": {
                   Row: {
                     "answers": number,"correct": number,"date": string,"section": Database["public"]['Enums']["section_code"],"time_ms": number,"user_id": string
@@ -921,6 +941,26 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "user_statistics_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"wallet_entries": {
+                  Row: {
+                    "amount": number,"created_at": string,"id": string,"item_code": string | null,"kind": string,"local_date": string,"source_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"id"?: string,"item_code"?: string | null,"kind": string,"local_date": string,"source_id": string,"user_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"id"?: string,"item_code"?: string | null,"kind"?: string,"local_date"?: string,"source_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wallet_entries_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -1005,6 +1045,9 @@ isOneToOne: false
                            },
 "is_challenge_participant":
 { Args: { "cid": string }; Returns: boolean
+                           },
+"purchase_item":
+{ Args: { "p_code": string,"p_date": string,"p_price": number,"p_user": string }; Returns: number
                            }
           }
           Enums: {

@@ -4,6 +4,7 @@ import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
 import { Button, Card, ErrorView, Loading, Mascot, Pill, Row, Screen, T } from '@/components';
 import { getApi, supabase } from '@/client';
 import { useData } from '@/use-data';
+import { Avatar, TitleTag } from '@/Avatar';
 import { setAppearance } from '@/theme';
 
 export default function Profile() {
@@ -17,13 +18,15 @@ export default function Profile() {
   return (
     <Screen>
       <Card style={{ alignItems: 'center' }}>
-        <Mascot size={90} />
+        {p.cosmetics.avatar || p.cosmetics.frame ? <Avatar person={p} size={80} /> : <Mascot size={90} />}
         <T size="xl" bold>{p.displayName || p.username}</T>
+        <TitleTag cosmetics={p.cosmetics} />
         <T size="sm" muted>@{p.username}</T>
         <Row>
           <Pill>🎯 Mål {formatHp(p.targetScore)}</Pill>
           <Pill>⚡ {p.xpTotal} XP</Pill>
         </Row>
+        <Button title="🛍️ Butik" onPress={() => router.push('/butik')} />
         <Button variant="secondary" title="Inställningar" onPress={() => router.push('/installningar')} />
       </Card>
       <Card>

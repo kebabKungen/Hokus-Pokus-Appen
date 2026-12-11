@@ -108,5 +108,8 @@ export function createApiClient(opts: ApiClientOptions): Api {
     createChallenge: (input) => request('POST', '/challenges', input),
     declineChallenge: (id) => request('POST', `/challenges/${encodeURIComponent(id)}/decline`, {}),
     startChallenge: (id) => request('POST', `/challenges/${encodeURIComponent(id)}/start`, {}),
+    getShop: () => request('GET', '/shop'),
+    buyItem: (code) => request('POST', '/shop/buy', { code }),
+    equipItem: (slot, code) => request('POST', '/shop/equip', { slot, code }),
   };
 }

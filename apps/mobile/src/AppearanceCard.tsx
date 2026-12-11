@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AppearanceSetting } from '@hpq/types';
-import { colorsForAppearance, hsvToHex, normalizeHsv, presetById, THEME_PRESETS, type Hsv } from '@hpq/ui';
+import { colorsForAppearance, hsvToHex, normalizeHsv, presetById, THEME_PRESETS, themeItemCode, type Hsv } from '@hpq/ui';
 import { getApi } from './client';
 import { Button, Card, Row, T, styles } from './components';
 import { setAppearance, useColors } from './theme';
@@ -39,7 +39,7 @@ function Stepper({ label, value, onChange }: { label: string; value: Hsv; onChan
 }
 
 /** Teman (issue #7): förval och egen primärfärg/bakgrund (HSV). Visas direkt; sparas i profilen. */
-export function AppearanceCard({ initial }: { initial: AppearanceSetting | null }) {
+export function AppearanceCard({ initial, owned = [] }: { initial: AppearanceSetting | null; owned?: string[] }) {
   const c = useColors();
   const [a, setA] = useState<AppearanceSetting>(initial ?? { preset: 'standard' });
   const [saved, setSaved] = useState<AppearanceSetting>(initial ?? { preset: 'standard' });
@@ -66,7 +66,7 @@ export function AppearanceCard({ initial }: { initial: AppearanceSetting | null 
     <Card>
       <T bold>🎨 Utseende</T>
       <View style={styles.grid}>
-        {THEME_PRESETS.map((p) => {
+        {THEME_PRESETS.filter((p) => !p.shop || owned.includes(themeItemCode(p.id)) || p.id === initial?.preset).map((p) => {
           const r = colorsForAppearance({ preset: p.id }, 'light');
           const selected = a.preset === p.id;
           return (
@@ -91,7 +91,7 @@ export function AppearanceCard({ initial }: { initial: AppearanceSetting | null 
       {a.primary ? <Stepper label="Primärfärg" value={a.primary} onChange={(v) => update({ ...a, primary: v })} /> : null}
       <Button variant="secondary" title={a.background ? 'Ta bort egen bakgrund' : 'Egen bakgrund'} onPress={() => update({ ...a, background: a.background ? null : fallback('background') })} />
       {a.background ? <Stepper label="Bakgrund" value={a.background} onChange={(v) => update({ ...a, background: v })} /> : null}
-      <T size="xs" muted>Kontrasten justeras automatiskt så att text och knappar alltid går att läsa.</T>
+      <T size="xs" muted>Kontrasten justeras automatiskt så att text och knappar alltid går att läsa. Fler teman finns i butiken (Profil → Butik).</T>
       {msg ? <T bold>{msg}</T> : null}
       <Row gap={8}>
         <Button title="Spara utseende" disabled={!dirty} onPress={save} style={{ flex: 1 }} />

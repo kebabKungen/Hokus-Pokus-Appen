@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ChallengeKind, ChallengeView, FriendPerson, FriendsData, LeaderboardPeriod, LeaderboardScope } from '@hpq/core';
 import { SECTIONS, SECTION_CODES, type SectionCode } from '@hpq/types';
+import { Avatar, TitleTag } from '@/components/Avatar';
 import { AppShell } from '@/components/AppShell';
 import { ErrorBox, Loading, TopBar } from '@/components/ui';
 import { getApi } from '@/lib/api';
@@ -86,11 +87,15 @@ function FriendsTab({ data, setData }: { data: FriendsData; setData: (d: Friends
         {data.friends.length === 0 && <div className="small muted">Inga vänner än. Lägg till någon med deras användarnamn.</div>}
         {data.friends.map((f) => (
           <div key={f.userId} className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <div>
+            <div className="row" style={{ gap: 10 }}>
+              <Avatar person={f} size={40} />
+              <div>
               <div className="bold">{nameOf(f)}</div>
+              <TitleTag cosmetics={f.cosmetics} />
               <div className="small muted">
                 🔥 {f.streak} {f.streak === 1 ? 'dag' : 'dagar'} · ⏱ {f.minutesThisWeek} min i veckan
                 {f.lastActiveDate ? ` · senast ${f.lastActiveDate}` : ''}
+              </div>
               </div>
             </div>
             <span className="row" style={{ gap: 6 }}>
@@ -170,7 +175,12 @@ function LeaderboardTab() {
             {data.rows.map((r) => (
               <tr key={r.userId} style={{ fontWeight: r.isMe ? 700 : 400, borderTop: '1px solid var(--c-border)' }}>
                 <td style={{ padding: '6px 0' }}>{r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank}</td>
-                <td>{nameOf(r)}{r.isMe ? ' (du)' : ''}</td>
+                <td>
+                  <span className="row" style={{ gap: 8 }}>
+                    <Avatar person={r} size={26} />
+                    <span>{nameOf(r)}{r.isMe ? ' (du)' : ''}</span>
+                  </span>
+                </td>
                 <td style={{ textAlign: 'right' }}>{r.minutes}</td>
                 <td style={{ textAlign: 'right' }}>{r.xp}</td>
                 <td style={{ textAlign: 'right' }}>{r.correct}/{r.answers}</td>

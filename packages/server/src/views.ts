@@ -39,8 +39,9 @@ import { currentEstimateRow, delta30d, rowSections, rowToSummary } from './estim
 import { loadProfileRow, loadStreakView, progressSnapshot, syncAchievements, todayKey } from './progress';
 import { sectionSignals } from './sessions';
 import { friendActivity } from './challenges';
+import { assertThemeAllowed, cleanCosmetics, ownedItems } from './shop';
 
-function mapProfile(p: Tables<'profiles'>): Profile {
+function mapProfile(p: Tables<'profiles'>, owned: string[]): Profile {
   return {
     id: p.id,
     username: p.username,
@@ -59,13 +60,15 @@ function mapProfile(p: Tables<'profiles'>): Profile {
     reminderTime: p.reminder_time,
     xpTotal: p.xp_total,
     createdAt: p.created_at,
+    cosmetics: cleanCosmetics(p.cosmetics),
+    ownedItems: owned,
   };
 }
 
 export async function getProfile(ctx: ServerContext, userId: string): Promise<Profile> {
   const { data, error } = await ctx.db.from('profiles').select('*').eq('id', userId).single();
   if (error || !data) throw new HttpError(404, 'Profilen hittades inte');
-  return mapProfile(data);
+  return mapProfile(data, await ownedItems(ctx, userId));
 }
 
 export async function updateProfile(ctx: ServerContext, userId: string, input: ProfileUpdate): Promise<Profile> {
@@ -86,7 +89,10 @@ export async function updateProfile(ctx: ServerContext, userId: string, input: P
   if (u.timezone !== undefined) patch.timezone = u.timezone;
   if (u.privacyLevel !== undefined) patch.privacy_level = u.privacyLevel;
   if (u.hideFromGlobal !== undefined) patch.hide_from_global = u.hideFromGlobal;
-  if (u.appearance !== undefined) patch.appearance = u.appearance;
+  if (u.appearance !== undefined) {
+    await assertThemeAllowed(ctx, userId, u.appearance?.preset);
+    patch.appearance = u.appearance;
+  }
   if (u.onboardingCompleted !== undefined) patch.onboarding_completed = u.onboardingCompleted;
   if (u.theme !== undefined) patch.theme = u.theme;
   if (u.remindersEnabled !== undefined) patch.reminders_enabled = u.remindersEnabled;
@@ -96,7 +102,7 @@ export async function updateProfile(ctx: ServerContext, userId: string, input: P
     if (error.code === '23505') throw new HttpError(409, 'Användarnamnet är upptaget');
     throw new HttpError(400, error.message);
   }
-  return mapProfile(data);
+  return mapProfile(data, await ownedItems(ctx, userId));
 }
 
 async function dailyActivity(ctx: ServerContext, userId: string, fromDate?: string): Promise<DayActivity[]> {

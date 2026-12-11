@@ -116,6 +116,10 @@ export interface SubmitAnswersResult {
   graded: GradedAnswer[];
   xpGained: number;
   newAchievements: AchievementUnlock[];
+  /** Extra saldo från streakbonusen (issue #11). Räknas inte till nivå eller topplistor. */
+  bonusGained?: number;
+  /** Streakbonusens multiplikator när svaren togs emot. */
+  streakMultiplier?: number;
 }
 
 export interface AchievementUnlock {
@@ -140,6 +144,8 @@ export interface SessionResult {
   durationSec: number;
   bySection: SectionResult[];
   xpGained: number;
+  /** Extra saldo från streakbonusen för passets svar (issue #11). */
+  bonusGained?: number;
   newAchievements: AchievementUnlock[];
   /** Officiellt normerat resultat – endast helt autentiskt prov med normtabell. */
   official: {

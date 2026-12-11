@@ -68,4 +68,17 @@ export interface Profile {
   reminderTime: string | null;
   xpTotal: number;
   createdAt: string;
+  /** Utrustade föremål från butiken (issue #11). Saknas en plats används standardvalet. */
+  cosmetics: Cosmetics;
+  /** Köpta föremål (butikskoder). */
+  ownedItems: string[];
+}
+
+/** Utrustade föremål. Koderna finns i @hpq/gamification (SHOP_ITEMS). */
+export interface Cosmetics {
+  avatar?: string;
+  frame?: string;
+  title?: string;
+  emote?: string;
+  animation?: string;
 }

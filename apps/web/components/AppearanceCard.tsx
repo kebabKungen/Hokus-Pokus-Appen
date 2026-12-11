@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import type { AppearanceSetting } from '@hpq/types';
-import { colorsForAppearance, hsvToHex, presetById, THEME_PRESETS, type Hsv } from '@hpq/ui';
+import Link from 'next/link';
+import { colorsForAppearance, hsvToHex, presetById, THEME_PRESETS, themeItemCode, type Hsv } from '@hpq/ui';
 import { getApi } from '@/lib/api';
 import { applyAppearance } from '@/lib/appearance';
 
@@ -40,7 +41,7 @@ function HsvSliders({ label, value, onChange }: { label: string; value: Hsv; onC
 }
 
 /** Teman (issue #7): förval och egen primärfärg/bakgrund på HSV-skala, med förhandsvisning direkt. */
-export function AppearanceCard({ initial, onSaved }: { initial: AppearanceSetting | null; onSaved?: () => void }) {
+export function AppearanceCard({ initial, owned = [], onSaved }: { initial: AppearanceSetting | null; owned?: string[]; onSaved?: () => void }) {
   const [a, setA] = useState<AppearanceSetting>(initial ?? { preset: 'standard' });
   const [saved, setSaved] = useState<AppearanceSetting>(initial ?? { preset: 'standard' });
   const [msg, setMsg] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function AppearanceCard({ initial, onSaved }: { initial: AppearanceSettin
     <div className="card stack-sm">
       <div className="bold">🎨 Utseende</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }} role="radiogroup" aria-label="Tema">
-        {THEME_PRESETS.map((p) => {
+        {THEME_PRESETS.filter((p) => !p.shop || owned.includes(themeItemCode(p.id)) || p.id === initial?.preset).map((p) => {
           const r = colorsForAppearance({ preset: p.id }, 'light');
           const selected = a.preset === p.id;
           return (
@@ -115,7 +116,9 @@ export function AppearanceCard({ initial, onSaved }: { initial: AppearanceSettin
         Egen bakgrund
       </label>
       {a.background && <HsvSliders label="Bakgrund" value={a.background} onChange={(v) => update({ ...a, background: v })} />}
-      <div className="small muted">Kontrasten justeras automatiskt så att text och knappar alltid går att läsa.</div>
+      <div className="small muted">
+        Kontrasten justeras automatiskt så att text och knappar alltid går att läsa. Fler teman finns i <Link href="/butik">butiken</Link>.
+      </div>
       {msg && <div className="small bold" role="status">{msg}</div>}
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn" disabled={busy || !dirty} onClick={save}>Spara utseende</button>

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { Bars } from '@/components/Chart';
 import { Mascot } from '@/components/Mascot';
@@ -15,6 +16,12 @@ function Progress() {
   return (
     <div className="stack">
       <TopBar title="Framsteg" />
+      <Link href="/butik" className="card clickable row">
+        <span className="bold">🛍️ Butik</span>
+        <span className="small muted">Ramar, profilbilder, titlar och teman för din XP</span>
+        <span className="spacer" />
+        <span>›</span>
+      </Link>
       <div className="card accent row">
         <Mascot mood="celebrate" size={72} />
         <div className="spacer stack-sm">

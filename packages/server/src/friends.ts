@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { usernameSchema } from '@hpq/types';
-import { weekStart } from '@hpq/gamification';
+import { defaultItem, shopItem, weekStart } from '@hpq/gamification';
 import type { FriendPerson, FriendsData, FriendSummary, LeaderboardData, LeaderboardPeriod, LeaderboardRow } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
 import { loadProfileRow, loadStreakView, todayKey } from './progress';
@@ -25,18 +25,40 @@ export async function assertFriend(ctx: ServerContext, userId: string, otherId: 
 }
 
 /** Namn för en lista användare (bara användarnamn och visningsnamn lämnas ut). */
+/** Det andra får se: profilbild, ram och titel (bara kända butikskoder). */
+export function publicCosmetics(raw: unknown): NonNullable<FriendPerson['cosmetics']> {
+  const c = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: NonNullable<FriendPerson['cosmetics']> = {};
+  for (const slot of ['avatar', 'frame', 'title'] as const) {
+    const code = c[slot];
+    if (typeof code === 'string' && shopItem(code)?.slot === slot) out[slot] = code;
+  }
+  return out;
+}
+
+/** Emoji för en emote-kod (standard 👏). */
+export function emoteEmoji(code: string | null | undefined): string {
+  const item = shopItem(code);
+  return (item?.slot === 'emote' ? item : defaultItem('emote'))?.visual.emoji?.[0] ?? '👏';
+}
+
 export async function peopleById(ctx: ServerContext, ids: string[]): Promise<Map<string, FriendPerson & { timezone: string }>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
-  const { data, error } = await ctx.db.from('profiles').select('id, username, display_name, timezone').in('id', unique);
+  const { data, error } = await ctx.db.from('profiles').select('id, username, display_name, timezone, cosmetics').in('id', unique);
   if (error) throw new HttpError(500, 'Kunde inte läsa profiler');
   return new Map(
-    (data ?? []).map((p) => [p.id, { userId: p.id, username: p.username, displayName: p.display_name, timezone: p.timezone }]),
+    (data ?? []).map((p) => [
+      p.id,
+      { userId: p.id, username: p.username, displayName: p.display_name, timezone: p.timezone, cosmetics: publicCosmetics(p.cosmetics) },
+    ]),
   );
 }
 
-const person = (p: (FriendPerson & { timezone?: string }) | undefined, id: string): FriendPerson =>
-  p ? { userId: p.userId, username: p.username, displayName: p.displayName } : { userId: id, username: 'okänd', displayName: null };
+export const person = (p: (FriendPerson & { timezone?: string }) | undefined, id: string): FriendPerson =>
+  p
+    ? { userId: p.userId, username: p.username, displayName: p.displayName, cosmetics: p.cosmetics ?? {} }
+    : { userId: id, username: 'okänd', displayName: null, cosmetics: {} };
 
 export async function getFriends(ctx: ServerContext, userId: string): Promise<FriendsData> {
   const me = await loadProfileRow(ctx, userId);
@@ -191,9 +213,16 @@ export async function removeFriend(ctx: ServerContext, userId: string, otherId: 
 export async function cheerFriend(ctx: ServerContext, userId: string, otherId: string): Promise<FriendsData> {
   await assertFriend(ctx, userId, otherId);
   const me = await loadProfileRow(ctx, userId);
-  const { error } = await ctx.db
-    .from('friend_cheers')
-    .insert({ from_user: userId, to_user: otherId, local_date: todayKey(ctx, me.timezone), created_at: ctx.now().toISOString() });
+  // Den utrustade emoten följer med hälsningen (issue #11).
+  const { data: cos } = await ctx.db.from('profiles').select('cosmetics').eq('id', userId).single();
+  const emote = (cos?.cosmetics as { emote?: unknown } | null)?.emote;
+  const { error } = await ctx.db.from('friend_cheers').insert({
+    from_user: userId,
+    to_user: otherId,
+    local_date: todayKey(ctx, me.timezone),
+    created_at: ctx.now().toISOString(),
+    emote: typeof emote === 'string' && shopItem(emote)?.slot === 'emote' ? emote : null,
+  });
   if (error?.code === '23505') throw new HttpError(409, 'Du har redan önskat lycka till i dag');
   if (error) throw new HttpError(500, 'Kunde inte skicka hälsningen');
   return getFriends(ctx, userId);

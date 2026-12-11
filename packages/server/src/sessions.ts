@@ -28,7 +28,7 @@ import {
   type HistoryEntry,
   type PoolItem,
 } from '@hpq/question-engine';
-import { localDateKey, xpForAnswer, xpForSession, type XpReason } from '@hpq/gamification';
+import { localDateKey, streakMultiplier, xpForAnswer, xpForSession, type XpReason } from '@hpq/gamification';
 import { computeOfficialResult, createRng, isCompletePart, fnv1a, type NormTable } from '@hpq/scoring';
 import { targetedWeights, type SectionSignal } from '@hpq/core';
 import { fetchAll, HttpError, type ServerContext } from './context';
@@ -36,8 +36,11 @@ import { challengeQuestionIds } from './challenges';
 import { loadAnswerKeys, loadOwnAiPool, loadPool, loadQuestions } from './content';
 import { computeEstimate, latestEstimateRow, loadItemParams, recomputeEstimate, rowSections } from './estimates';
 import {
+  awardStreakBonus,
   awardXp,
+  awardXpRows,
   loadProfileRow,
+  loadStreakView,
   safeTimeZone,
   todayKey,
   unlockAchievements,
@@ -504,11 +507,14 @@ export async function submitAnswers(ctx: ServerContext, userId: string, answers:
   }
 
   let xpGained = 0;
+  let bonusGained = 0;
+  let multiplier = 1;
   let newAchievements: AchievementUnlock[] = [];
   if (toInsert.length > 0) {
     const { error } = await ctx.db.from('practice_answers').upsert(toInsert, { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw new HttpError(500, error.message);
-    xpGained += await awardXp(ctx, userId, xpEntries);
+    const awarded = await awardXpRows(ctx, userId, xpEntries);
+    xpGained += awarded.reduce((a, r) => a + r.amount, 0);
     await ctx.db
       .from('practice_sessions')
       .update({ last_activity_at: now.toISOString(), state: 'active' })
@@ -516,11 +522,21 @@ export async function submitAnswers(ctx: ServerContext, userId: string, answers:
       .in('state', ['active', 'paused']);
     const activity = await updateActivity(ctx, profile, toInsert.map((r) => r.local_date));
     xpGained += activity.xp;
+    // Streakbonus till saldot (issue #11), efter dagens aktivitet så att streaken är aktuell.
+    const streakDays = (await loadStreakView(ctx, userId, todayKey(ctx, profile.timezone))).current;
+    multiplier = streakMultiplier(streakDays);
+    const dateOf = new Map(xpEntries.map((e) => [e.sourceId, e.localDate]));
+    bonusGained = await awardStreakBonus(
+      ctx,
+      userId,
+      streakDays,
+      awarded.map((a) => ({ ...a, localDate: dateOf.get(a.sourceId) ?? todayKey(ctx, profile.timezone) })),
+    );
     const ach = await unlockAchievements(ctx, userId, todayKey(ctx, profile.timezone));
     xpGained += ach.xp;
     newAchievements = ach.unlocked;
   }
-  return { graded, xpGained, newAchievements };
+  return { graded, xpGained, newAchievements, bonusGained, streakMultiplier: multiplier };
 }
 
 function mask(hide: boolean, g: GradedAnswer): GradedAnswer {
@@ -647,6 +663,11 @@ export async function finishSession(ctx: ServerContext, userId: string, id: stri
     ? await ctx.db.from('xp_transactions').select('amount').eq('user_id', userId).eq('reason', 'answer').in('source_id', ans.map((a) => a.id))
     : { data: [] as { amount: number }[] };
   xpGained += (answerXp.data ?? []).reduce((s, r) => s + r.amount, 0);
+  // Streakbonus för passets svar (issue #11) – bara saldo, inte XP.
+  const bonusRows = ans.length
+    ? await ctx.db.from('wallet_entries').select('amount').eq('user_id', userId).eq('kind', 'streak_bonus').in('source_id', ans.map((a) => a.id))
+    : { data: [] as { amount: number }[] };
+  const bonusGained = (bonusRows.data ?? []).reduce((s, r) => s + r.amount, 0);
 
   const before = await latestEstimateRow(ctx, userId);
   const after = await recomputeEstimate(ctx, userId);
@@ -672,6 +693,7 @@ export async function finishSession(ctx: ServerContext, userId: string, id: stri
     durationSec: Math.round(ans.reduce((s, a) => s + a.time_spent_ms, 0) / 1000),
     bySection,
     xpGained,
+    bonusGained,
     newAchievements: [],
     official,
     estimateAfter: after.estimate.sufficient

@@ -10,13 +10,14 @@ import { Reflect } from '@/Reflect';
 import { useStartSession } from '@/start';
 import { useColors } from '@/theme';
 import { useData } from '@/use-data';
+import { Celebration } from '@/Avatar';
 
 export default function Result() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, reload } = useData(async () => {
-    const [result, session] = await Promise.all([getApi().getSessionResult(id), getApi().getSession(id)]);
-    return { result, session };
+    const [result, session, profile] = await Promise.all([getApi().getSessionResult(id), getApi().getSession(id), getApi().getProfile().catch(() => null)]);
+    return { result, session, profile };
   }, [id]);
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
@@ -26,6 +27,7 @@ export default function Result() {
   const { result: r, session: s } = data;
   const acc = r.answered ? r.correct / r.answered : 0;
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       <View style={{ alignItems: 'center', gap: 6 }}>
         <Mascot mood={acc >= 0.8 ? 'celebrate' : acc >= 0.5 ? 'happy' : 'encourage'} size={110} />
@@ -34,7 +36,11 @@ export default function Result() {
       </View>
       <Row>
         <Card style={{ flex: 1, alignItems: 'center' }}><T size="xxl" bold>{r.correct}/{r.answered}</T><T size="sm" muted>rätt ({formatPercent(acc)})</T></Card>
-        <Card style={{ flex: 1, alignItems: 'center' }}><T size="xxl" bold color={c.xp}>+{r.xpGained}</T><T size="sm" muted>XP</T></Card>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <T size="xxl" bold color={c.xp}>+{r.xpGained}</T>
+          <T size="sm" muted>XP</T>
+          {(r.bonusGained ?? 0) > 0 && <T size="xs" bold color={c.streak}>🔥 +{r.bonusGained} streakbonus till butiken</T>}
+        </Card>
       </Row>
       {r.official && (
         <Card accent>
@@ -116,5 +122,7 @@ export default function Result() {
       <Button title="Träna igen" loading={busy} onPress={() => start({ mode: 'quick', sections: s.config.sections, questionCount: Math.min(40, s.config.questionCount) })} />
       <Button variant="secondary" title="Till startsidan" onPress={() => router.replace('/hem')} />
     </Screen>
+    {r.answered > 0 && <Celebration code={data.profile?.cosmetics.animation} />}
+    </View>
   );
 }

@@ -122,7 +122,7 @@ function Settings() {
         {msg && <p className="bold" role="status" style={{ color: 'var(--c-success)' }}>{msg}</p>}
         <button className="btn block">Spara</button>
       </form>
-      <AppearanceCard initial={p.appearance} />
+      <AppearanceCard initial={p.appearance} owned={p.ownedItems} />
       <AiKeyCard />
       <AiInstructionsCard />
       <div className="card stack-sm">

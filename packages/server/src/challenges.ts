@@ -4,7 +4,7 @@ import { createRng, fnv1a } from '@hpq/scoring';
 import type { ChallengeKind, ChallengeStatus, ChallengeView, FriendActivity } from '@hpq/core';
 import { HttpError, type ServerContext } from './context';
 import { loadPool } from './content';
-import { assertFriend, peopleById } from './friends';
+import { assertFriend, emoteEmoji, peopleById, person } from './friends';
 import { awardXp, loadProfileRow, todayKey } from './progress';
 import { createSession } from './sessions';
 
@@ -176,11 +176,8 @@ async function views(ctx: ServerContext, userId: string, ids: string[]): Promise
           )
         : null;
     const participants = settled.parts.map((p, i) => {
-      const person = people.get(p.user_id);
       return {
-        userId: p.user_id,
-        username: person?.username ?? 'okänd',
-        displayName: person?.displayName ?? null,
+        ...person(people.get(p.user_id), p.user_id),
         score: live ? live[i]! : p.score,
         timeSec: p.time_ms === null ? null : Math.round(p.time_ms / 1000),
         finished: !!p.finished_at,
@@ -335,7 +332,7 @@ export async function challengeQuestionIds(
 export async function friendActivity(ctx: ServerContext, userId: string): Promise<FriendActivity[]> {
   const since = new Date(ctx.now().getTime() - 3 * 86_400_000).toISOString();
   const [cheers, invites] = await Promise.all([
-    ctx.db.from('friend_cheers').select('from_user, created_at').eq('to_user', userId).gte('created_at', since),
+    ctx.db.from('friend_cheers').select('from_user, created_at, emote').eq('to_user', userId).gte('created_at', since),
     ctx.db
       .from('challenge_participants')
       .select('challenge_id, declined_at, finished_at, challenges!inner(creator_id, config, status, created_at)')
@@ -349,15 +346,14 @@ export async function friendActivity(ctx: ServerContext, userId: string): Promis
   }));
   const people = await peopleById(ctx, [...(cheers.data ?? []).map((c) => c.from_user), ...inv.map((r) => r.ch.creator_id)]);
   const who = (id: string) => {
-    const p = people.get(id);
-    return { userId: id, username: p?.username ?? 'okänd', displayName: p?.displayName ?? null };
+    return person(people.get(id), id);
   };
   const items: FriendActivity[] = [
     ...(cheers.data ?? []).map((c) => ({
       kind: 'cheer' as const,
       from: who(c.from_user),
       at: c.created_at,
-      text: 'önskade dig lycka till!',
+      text: `${emoteEmoji(c.emote)} önskade dig lycka till!`,
     })),
     ...inv
       .filter((r) => !r.declined_at && !r.finished_at && ['open', 'running'].includes(r.ch.status))

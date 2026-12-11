@@ -9,6 +9,7 @@ import {
   evaluateAchievements,
   levelForXp,
   localDateKey,
+  streakBonus,
   weekStart,
   type ProgressSnapshot,
   type StreakState,
@@ -56,6 +57,15 @@ export async function awardXp(
   userId: string,
   entries: { amount: number; reason: XpReason; sourceType: string; sourceId: string; localDate: string }[],
 ): Promise<number> {
+  return (await awardXpRows(ctx, userId, entries)).reduce((a, r) => a + r.amount, 0);
+}
+
+/** Som awardXp men returnerar de rader som faktiskt lades till (redan givna hoppas över). */
+export async function awardXpRows(
+  ctx: ServerContext,
+  userId: string,
+  entries: { amount: number; reason: XpReason; sourceType: string; sourceId: string; localDate: string }[],
+): Promise<{ sourceId: string; amount: number }[]> {
   const rows = entries
     .filter((e) => e.amount > 0)
     .map((e) => ({
@@ -67,10 +77,33 @@ export async function awardXp(
       rule_version: CURRENT_XP_RULES.version,
       local_date: e.localDate,
     }));
-  if (rows.length === 0) return 0;
+  if (rows.length === 0) return [];
   const { data, error } = await ctx.db
     .from('xp_transactions')
     .upsert(rows, { onConflict: 'user_id,reason,source_id', ignoreDuplicates: true })
+    .select('amount, source_id');
+  if (error) throw new HttpError(500, error.message);
+  return (data ?? []).map((r) => ({ sourceId: r.source_id, amount: r.amount }));
+}
+
+/**
+ * Streakbonus (issue #11): extra saldo för XP från svar, efter streakens längd i dag.
+ * Hamnar bara i wallet_entries – aldrig i xp_transactions, så nivå och topplistor påverkas inte.
+ */
+export async function awardStreakBonus(
+  ctx: ServerContext,
+  userId: string,
+  streakDays: number,
+  answerXp: { sourceId: string; amount: number; localDate: string }[],
+): Promise<number> {
+  const rows = answerXp
+    .map((a) => ({ ...a, bonus: streakBonus(a.amount, streakDays) }))
+    .filter((a) => a.bonus > 0)
+    .map((a) => ({ user_id: userId, amount: a.bonus, kind: 'streak_bonus', source_id: a.sourceId, local_date: a.localDate }));
+  if (!rows.length) return 0;
+  const { data, error } = await ctx.db
+    .from('wallet_entries')
+    .upsert(rows, { onConflict: 'user_id,kind,source_id', ignoreDuplicates: true })
     .select('amount');
   if (error) throw new HttpError(500, error.message);
   return (data ?? []).reduce((a, r) => a + r.amount, 0);

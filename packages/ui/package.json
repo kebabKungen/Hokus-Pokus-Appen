@@ -16,6 +16,7 @@
     "@hpq/brand": "workspace:*"
   },
   "devDependencies": {
+    "@hpq/gamification": "workspace:*",
     "vitest": "^5.1.2",
     "typescript": "~6.0.3"
   }

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Mascot } from '@/components/Mascot';
+import { Avatar, TitleTag } from '@/components/Avatar';
 import { ErrorBox, Loading } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { useData } from '@/lib/use-data';
@@ -20,15 +21,21 @@ function ProfileView() {
   return (
     <div className="stack">
       <div className="card center stack-sm">
-        <div style={{ display: 'grid', placeItems: 'center' }}><Mascot size={96} /></div>
+        <div style={{ display: 'grid', placeItems: 'center' }}>
+          {p.cosmetics.avatar || p.cosmetics.frame ? <Avatar person={p} size={88} /> : <Mascot size={96} />}
+        </div>
         <h1 style={{ margin: 0 }}>{p.displayName || p.username}</h1>
+        <TitleTag cosmetics={p.cosmetics} />
         <div className="muted small">@{p.username} · medlem sedan {p.createdAt.slice(0, 10)}</div>
         <div className="row" style={{ justifyContent: 'center' }}>
           <span className="pill">🎯 Mål {formatHp(p.targetScore)}</span>
           <span className="pill xp">⚡ {p.xpTotal} XP</span>
           {days !== null && days >= 0 && <span className="pill">📅 {days} dagar kvar</span>}
         </div>
-        <Link href="/installningar" className="btn secondary">Inställningar</Link>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <Link href="/butik" className="btn">🛍️ Butik</Link>
+          <Link href="/installningar" className="btn secondary">Inställningar</Link>
+        </div>
       </div>
       <div className="card stack-sm">
         <div className="bold">Senaste passen</div>
@@ -47,7 +54,6 @@ function ProfileView() {
           </Link>
         ))}
       </div>
-      <p className="xs muted center">Vänner, topplistor och utmaningar kommer i en senare version.</p>
     </div>
   );
 }

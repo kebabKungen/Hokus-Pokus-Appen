@@ -7,6 +7,7 @@ import { Button, Card, Choice, ErrorView, Loading, Row, Screen, T, styles } from
 import { getApi } from '@/client';
 import { useColors } from '@/theme';
 import { useData } from '@/use-data';
+import { Avatar, TitleTag } from '@/Avatar';
 
 const nameOf = (p: FriendPerson) => p.displayName || p.username;
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Något gick fel');
@@ -84,7 +85,13 @@ function FriendsTab({ data, setData }: { data: FriendsData; setData: (d: Friends
         {data.friends.length === 0 && <T size="sm" muted>Inga vänner än.</T>}
         {data.friends.map((f) => (
           <View key={f.userId} style={{ gap: 6, marginTop: 6 }}>
-            <T bold>{nameOf(f)}</T>
+            <Row>
+              <Avatar person={f} size={36} />
+              <View style={{ flex: 1 }}>
+                <T bold>{nameOf(f)}</T>
+                <TitleTag cosmetics={f.cosmetics} />
+              </View>
+            </Row>
             <T size="sm" muted>🔥 {f.streak} {f.streak === 1 ? 'dag' : 'dagar'} · ⏱ {f.minutesThisWeek} min i veckan</T>
             <Row>
               <Button
@@ -141,6 +148,7 @@ function LeaderboardTab() {
         data.rows.map((r) => (
           <Row key={r.userId}>
             <T bold style={{ width: 28 }}>{r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : String(r.rank)}</T>
+            <Avatar person={r} size={24} />
             <T bold={r.isMe} style={{ flex: 1 }}>{nameOf(r)}{r.isMe ? ' (du)' : ''}</T>
             <T size="sm" muted>{r.minutes} min · {r.xp} XP · {r.correct} rätt</T>
           </Row>

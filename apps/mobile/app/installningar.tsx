@@ -86,7 +86,7 @@ export default function Settings() {
         {msg && <T bold>{msg}</T>}
         <Button title="Spara" onPress={save} />
       </Card>
-      <AppearanceCard initial={p.appearance} />
+      <AppearanceCard initial={p.appearance} owned={p.ownedItems} />
       <AiKeyCard />
       <AiInstructionsCard />
       <VersionCard />

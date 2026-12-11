@@ -19,6 +19,7 @@ import {
   setAiModelSchema,
 } from './ai-practice';
 import { getAnalysis } from './analysis';
+import { buyItem, buyItemSchema, equipItem, equipItemSchema, getShop } from './shop';
 import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
 import { cheerFriend, friendRequestSchema, getFriends, getLeaderboard, removeFriend, respondFriendRequest, sendFriendRequest } from './friends';
 import { createChallenge, createChallengeSchema, declineChallenge, listChallenges, startChallenge } from './challenges';
@@ -55,6 +56,16 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/dashboard$/, handler: (c, u) => getDashboard(c, u) },
   { method: 'GET', pattern: /^\/stats$/, handler: (c, u) => getStats(c, u) },
   { method: 'GET', pattern: /^\/analysis$/, handler: (c, u) => getAnalysis(c, u) },
+  { method: 'GET', pattern: /^\/shop$/, handler: (c, u) => getShop(c, u) },
+  { method: 'POST', pattern: /^\/shop\/buy$/, handler: (c, u, _p, b) => buyItem(c, u, buyItemSchema.parse(b).code) },
+  {
+    method: 'POST',
+    pattern: /^\/shop\/equip$/,
+    handler: (c, u, _p, b) => {
+      const { slot, code } = equipItemSchema.parse(b);
+      return equipItem(c, u, slot, code);
+    },
+  },
   { method: 'GET', pattern: /^\/progress$/, handler: (c, u) => getProgress(c, u) },
   { method: 'GET', pattern: /^\/profile$/, handler: (c, u) => getProfile(c, u) },
   { method: 'PATCH', pattern: /^\/profile$/, handler: (c, u, _p, b) => updateProfile(c, u, profileUpdateSchema.parse(b)) },

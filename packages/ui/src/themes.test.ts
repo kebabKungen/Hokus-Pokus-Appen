@@ -7,6 +7,7 @@ import {
   hsvToHex,
   lightColors,
   THEME_PRESETS,
+  themeItemCode,
   type Appearance,
   type Hsv,
 } from './index';
@@ -77,5 +78,15 @@ describe('teman', () => {
       expectReadable({ preset: 'standard', primary }, 'light');
       expectReadable({ preset: 'standard', primary }, 'dark');
     }
+  });
+});
+
+describe('butikens teman (issue #11)', () => {
+  it('varje köpbart förval finns i butiken och tvärtom', async () => {
+    const { SHOP_ITEMS } = await import('@hpq/gamification');
+    const shopPresets = THEME_PRESETS.filter((p) => p.shop).map((p) => themeItemCode(p.id));
+    const shopThemes = SHOP_ITEMS.filter((i) => i.slot === 'theme').map((i) => i.code);
+    expect(shopPresets.sort()).toEqual(shopThemes.sort());
+    for (const i of SHOP_ITEMS.filter((x) => x.slot === 'theme')) expect(themeItemCode(i.visual.presetId!)).toBe(i.code);
   });
 });

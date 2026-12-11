@@ -10,9 +10,10 @@ import type {
   CreateSessionInput,
   AnswerEvent,
   ProfileUpdate,
+  Cosmetics,
 } from '@hpq/types';
 import type { HpEstimate, Reliability } from '@hpq/scoring';
-import type { DailyGoalState, LevelInfo, StreakState, WeeklyGoalState } from '@hpq/gamification';
+import type { DailyGoalState, LevelInfo, ShopSlot, ShopVisual, StreakState, WeeklyGoalState } from '@hpq/gamification';
 import type { Recommendation } from './recommendations';
 import type { AnalysisData } from './analysis';
 
@@ -256,6 +257,8 @@ export interface FriendPerson {
   userId: string;
   username: string;
   displayName: string | null;
+  /** Profilbild, ram och titel från butiken (issue #11). */
+  cosmetics?: Pick<Cosmetics, 'avatar' | 'frame' | 'title'>;
 }
 
 export interface FriendSummary extends FriendPerson {
@@ -347,6 +350,40 @@ export interface FriendActivity {
   text: string;
 }
 
+/** Ett föremål i butiken (issue #11) med användarens status. */
+export interface ShopItemView {
+  code: string;
+  slot: ShopSlot;
+  name: string;
+  description: string;
+  price: number;
+  rare: boolean;
+  isDefault: boolean;
+  visual: ShopVisual;
+  owned: boolean;
+  equipped: boolean;
+  /** Kravet är uppfyllt (eller saknas). */
+  unlocked: boolean;
+  /** T.ex. "320 av 1 000 svar"; tom när kravet saknas. */
+  requirementText: string;
+  /** 0–1. */
+  progress: number;
+}
+
+export interface ShopData {
+  /** Det som kan spenderas: intjänat + bonus − spenderat. */
+  balance: number;
+  /** Intjänad XP (nivå och topplistor). */
+  earned: number;
+  /** Streakbonus totalt (bara saldo). */
+  bonus: number;
+  spent: number;
+  streak: { days: number; multiplier: number; next: { days: number; multiplier: number; daysLeft: number } | null };
+  cosmetics: Cosmetics;
+  themePreset: string | null;
+  items: ShopItemView[];
+}
+
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
@@ -389,4 +426,8 @@ export interface Api {
   createChallenge(input: { friendId: string; kind: ChallengeKind; section?: SectionCode | null; count?: number }): Promise<ChallengeView>;
   declineChallenge(id: string): Promise<ChallengeView>;
   startChallenge(id: string): Promise<SessionPayload>;
+  getShop(): Promise<ShopData>;
+  buyItem(code: string): Promise<ShopData>;
+  /** code = null återställer standardvalet. */
+  equipItem(slot: ShopSlot, code: string | null): Promise<ShopData>;
 }

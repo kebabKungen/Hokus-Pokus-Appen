@@ -29,6 +29,8 @@ export interface ThemePreset {
   primary?: Hsv;
   /** Extra bakgrund för webben (CSS), t.ex. stjärnhimmel. Mobilen använder bakgrundsfärgen. */
   backdrop?: string;
+  /** Köps i butiken (issue #11). Koden i butiken är `tema-<id>`. */
+  shop?: boolean;
 }
 
 const GALAX_BACKDROP = [
@@ -55,7 +57,17 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   { id: 'midnatt', label: 'Midnatt', background: { h: 220, s: 40, v: 10 }, primary: { h: 205, s: 65, v: 98 } },
   { id: 'solnedgang', label: 'Solnedgång', background: { h: 15, s: 35, v: 12 }, primary: { h: 22, s: 80, v: 98 } },
   { id: 'lavendel', label: 'Lavendel', background: { h: 265, s: 6, v: 99 }, primary: { h: 270, s: 60, v: 70 } },
+  // Butikens teman (issue #11).
+  { id: 'universitet', label: 'Universitet', background: { h: 40, s: 8, v: 97 }, primary: { h: 220, s: 70, v: 45 }, shop: true },
+  { id: 'retro-terminal', label: 'Retro-terminal', background: { h: 120, s: 30, v: 5 }, primary: { h: 120, s: 90, v: 85 }, shop: true },
+  { id: 'minimalistisk', label: 'Minimalistisk', background: { h: 0, s: 0, v: 100 }, primary: { h: 0, s: 0, v: 15 }, shop: true },
+  { id: 'cyberpunk', label: 'Cyberpunk', background: { h: 280, s: 50, v: 9 }, primary: { h: 320, s: 85, v: 100 }, shop: true },
+  { id: 'nattplugg', label: 'Nattplugg', background: { h: 230, s: 30, v: 14 }, primary: { h: 45, s: 70, v: 95 }, shop: true },
+  { id: 'bibliotek', label: 'Bibliotek', background: { h: 30, s: 20, v: 94 }, primary: { h: 15, s: 65, v: 45 }, shop: true },
 ];
+
+/** Butikskoden för ett köpbart tema. */
+export const themeItemCode = (presetId: string) => `tema-${presetId}`;
 
 export const presetById = (id: string | undefined | null): ThemePreset => THEME_PRESETS.find((p) => p.id === id) ?? THEME_PRESETS[0]!;
 

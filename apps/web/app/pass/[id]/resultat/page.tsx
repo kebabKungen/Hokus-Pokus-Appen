@@ -7,6 +7,7 @@ import { AppShell } from '@/components/AppShell';
 import { Reflect } from '@/components/Reflect';
 import { Explain, useAiEnabled } from '@/components/Explain';
 import { Mascot } from '@/components/Mascot';
+import { Celebration } from '@/components/Avatar';
 import { QuestionView } from '@/components/QuestionView';
 import { AchievementToasts, Bar, ErrorBox, Loading, SectionPill, iconFor } from '@/components/ui';
 import { getApi } from '@/lib/api';
@@ -17,8 +18,8 @@ function Result() {
   const { id } = useParams<{ id: string }>();
   const { data, error, loading, reload } = useData(async () => {
     const api = getApi();
-    const [result, session] = await Promise.all([api.getSessionResult(id), api.getSession(id)]);
-    return { result, session };
+    const [result, session, profile] = await Promise.all([api.getSessionResult(id), api.getSession(id), api.getProfile().catch(() => null)]);
+    return { result, session, profile };
   }, [id]);
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
@@ -34,6 +35,7 @@ function Result() {
   return (
     <div className="stack">
       <AchievementToasts items={r.newAchievements} />
+      {r.answered > 0 && <Celebration code={data.profile?.cosmetics.animation} />}
       <div className="center stack-sm pop">
         <Mascot mood={mood} size={120} />
         <h1>{acc >= 0.8 ? 'Fantastiskt!' : acc >= 0.5 ? 'Bra jobbat!' : 'Varje fråga gör dig bättre!'}</h1>
@@ -47,6 +49,11 @@ function Result() {
         <div className="card center">
           <div className="big" style={{ color: 'var(--c-xp)' }}>+{r.xpGained}</div>
           <div className="small muted">XP</div>
+          {(r.bonusGained ?? 0) > 0 && (
+            <div className="xs bold" style={{ color: 'var(--c-streak)' }} title="Streakbonus – går till ditt saldo i butiken, inte till nivå eller topplistor">
+              🔥 +{r.bonusGained} streakbonus till butiken
+            </div>
+          )}
         </div>
       </div>
       {r.official && (

@@ -142,7 +142,7 @@ describe('vänner', () => {
     const ranks = lbC.body.rows.map((r) => r.rank);
     expect([...ranks].sort((x, y) => x - y)).toEqual(ranks);
     expect(JSON.stringify(lbC.body)).not.toContain('@example.com');
-    expect(Object.keys(rowA).sort()).toEqual(['answers', 'correct', 'displayName', 'isMe', 'minutes', 'rank', 'username', 'userId', 'xp'].sort());
+    expect(Object.keys(rowA).sort()).toEqual(['answers', 'correct', 'cosmetics', 'displayName', 'isMe', 'minutes', 'rank', 'username', 'userId', 'xp'].sort());
 
     // C döljer sig: B ser inte C längre, men C ser sin egen placering och vänlistan påverkas inte.
     const patched = await as<{ hideFromGlobal: boolean }>(c, 'PATCH', '/profile', { hideFromGlobal: true });
