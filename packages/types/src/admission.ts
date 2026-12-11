@@ -2,9 +2,11 @@
  * Antagningsgränser för högskoleprovet (issue #13).
  *
  * Källa: UHR:s antagningsstatistik, HT 2026, urval 2, urvalsgrupp HP – lägsta antagna resultat.
- * Programmen är de 20 som enligt UHR hade flest behöriga sökande i andra urvalet HT 2026.
+ * Utvalda yrkes- och kandidatprogram, alla lärosäten där UHR redovisar en HP-gräns (se admission-data.ts).
  * UHR redovisar inget snitt per urvalsgrupp; gränsen (lägsta antagna) är det som avgör om man kommer in.
  */
+import { ADMISSION_DATA } from './admission-data';
+
 export const ADMISSION_SOURCE = {
   label: 'UHR antagningsstatistik, HT 2026, urval 2, urvalsgrupp HP (lägsta antagna)',
   url: 'https://www.uhr.se/studier-och-antagning/antagningsstatistik/',
@@ -20,36 +22,22 @@ export const ADMISSION_CLOSE = 0.15;
 export interface AdmissionProgram {
   /** Anmälningskod hos UHR, t.ex. SU-29154. */
   code: string;
+  /** Programtyp, t.ex. Läkarprogrammet. */
   name: string;
+  /** Lärosätets eget namn på utbildningen när det skiljer sig från programtypen. */
+  variant?: string;
   university: string;
+  /** Studieort enligt UHR. */
+  city: string;
+  /** Distansutbildning. */
+  distance?: boolean;
   /** Lägsta antagna HP-resultat. */
   hpCutoff: number;
   /** Antal antagna i urvalsgruppen HP. */
   admittedViaHp: number;
 }
 
-export const ADMISSION_PROGRAMS: readonly AdmissionProgram[] = [
-  { code: 'SU-29154', name: 'Juristprogrammet', university: 'Stockholms universitet', hpCutoff: 1.4, admittedViaHp: 116 },
-  { code: 'UU-P2800', name: 'Juristprogrammet', university: 'Uppsala universitet', hpCutoff: 1.5, admittedViaHp: 72 },
-  { code: 'LU-80300', name: 'Juristprogrammet', university: 'Lunds universitet', hpCutoff: 1.6, admittedViaHp: 59 },
-  { code: 'GU-85000', name: 'Juristprogrammet', university: 'Göteborgs universitet', hpCutoff: 1.4, admittedViaHp: 98 },
-  { code: 'LU-80415', name: 'Ekonomie kandidatprogram', university: 'Lunds universitet', hpCutoff: 1.5, admittedViaHp: 98 },
-  { code: 'UU-P2100', name: 'Ekonomie kandidatprogram', university: 'Uppsala universitet', hpCutoff: 1.5, admittedViaHp: 58 },
-  { code: 'UU-P3200', name: 'Läkarprogrammet', university: 'Uppsala universitet', hpCutoff: 1.75, admittedViaHp: 43 },
-  { code: 'GU-01001', name: 'Läkarprogrammet', university: 'Göteborgs universitet', hpCutoff: 1.7, admittedViaHp: 60 },
-  { code: 'KI-41006', name: 'Läkarprogrammet', university: 'Karolinska institutet', hpCutoff: 1.75, admittedViaHp: 86 },
-  { code: 'LU-80510', name: 'Läkarprogrammet', university: 'Lunds universitet', hpCutoff: 1.8, admittedViaHp: 53 },
-  { code: 'LIU-50313', name: 'Läkarprogrammet', university: 'Linköpings universitet', hpCutoff: 1.65, admittedViaHp: 52 },
-  { code: 'ORU-39601', name: 'Juristprogrammet', university: 'Örebro universitet', hpCutoff: 1.25, admittedViaHp: 79 },
-  { code: 'GU-81002', name: 'Ekonomie kandidatprogram', university: 'Göteborgs universitet', hpCutoff: 1.35, admittedViaHp: 98 },
-  { code: 'GU-79004', name: 'Socionomprogrammet', university: 'Göteborgs universitet', hpCutoff: 1.05, admittedViaHp: 57 },
-  { code: 'UMU-P1308', name: 'Läkarprogrammet', university: 'Umeå universitet', hpCutoff: 1.6, admittedViaHp: 68 },
-  { code: 'KI-41010', name: 'Sjuksköterskeprogrammet', university: 'Karolinska institutet', hpCutoff: 1.05, admittedViaHp: 69 },
-  { code: 'ORU-89600', name: 'Läkarprogrammet', university: 'Örebro universitet', hpCutoff: 1.65, admittedViaHp: 35 },
-  { code: 'SU-31109', name: 'Kandidatprogram i företagsekonomi', university: 'Stockholms universitet', hpCutoff: 1.3, admittedViaHp: 75 },
-  { code: 'KAU-80645', name: 'Juristprogrammet', university: 'Karlstads universitet', hpCutoff: 1.25, admittedViaHp: 43 },
-  { code: 'SU-41041', name: 'Socionomprogrammet', university: 'Stockholms universitet', hpCutoff: 1.0, admittedViaHp: 69 },
-];
+export const ADMISSION_PROGRAMS: readonly AdmissionProgram[] = ADMISSION_DATA;
 
 export const ADMISSION_PROGRAM_CODES = ADMISSION_PROGRAMS.map((p) => p.code);
 
@@ -80,9 +68,66 @@ export function admissionChance(score: number, p: AdmissionProgram): AdmissionCh
   return 'out';
 }
 
+/** Programtyperna i bokstavsordning, med antal lärosäten/alternativ och spannet av gränser. */
+export function admissionProgramTypes(): { name: string; count: number; minCutoff: number; maxCutoff: number }[] {
+  const byName = new Map<string, AdmissionProgram[]>();
+  for (const p of ADMISSION_PROGRAMS) byName.set(p.name, [...(byName.get(p.name) ?? []), p]);
+  return [...byName.entries()]
+    .map(([name, ps]) => ({
+      name,
+      count: ps.length,
+      minCutoff: Math.min(...ps.map((p) => p.hpCutoff)),
+      maxCutoff: Math.max(...ps.map((p) => p.hpCutoff)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+}
+
+/** Alla alternativ för en programtyp, sorterade på lärosäte och sedan ort. */
+export function programsOfType(name: string): AdmissionProgram[] {
+  return ADMISSION_PROGRAMS.filter((p) => p.name === name).sort(
+    (a, b) =>
+      a.university.localeCompare(b.university, 'sv') ||
+      a.city.localeCompare(b.city, 'sv') ||
+      (a.variant ?? '').localeCompare(b.variant ?? '', 'sv') ||
+      a.code.localeCompare(b.code),
+  );
+}
+
+/** Det som skiljer alternativet från andra på samma lärosäte: inriktning, ort, distans. */
+export function programDetail(p: AdmissionProgram): string {
+  return [p.variant, p.city, p.distance ? 'distans' : null].filter(Boolean).join(' · ');
+}
+
+/** Etikett per alternativ: lärosäte + det som skiljer det från andra på samma lärosäte; koden läggs till om det ändå blir lika. */
+export function alternativeLabels(ps: readonly AdmissionProgram[]): Map<string, string> {
+  const base = (p: AdmissionProgram) => {
+    const same = ps.filter((q) => q.university === p.university).length;
+    const detail = same > 1 || p.distance || p.variant ? programDetail(p) : '';
+    return detail ? `${p.university} – ${detail}` : p.university;
+  };
+  const counts = new Map<string, number>();
+  for (const p of ps) counts.set(base(p), (counts.get(base(p)) ?? 0) + 1);
+  return new Map(ps.map((p) => [p.code, (counts.get(base(p)) ?? 0) > 1 ? `${base(p)} (${p.code})` : base(p)]));
+}
+
 /** Alla program sorterade på gräns (högst först), med chans om ett resultat finns. */
 export function admissionOverview(score: number | null): { program: AdmissionProgram; chance: AdmissionChance | null }[] {
   return [...ADMISSION_PROGRAMS]
     .sort((a, b) => b.hpCutoff - a.hpCutoff || a.name.localeCompare(b.name, 'sv') || a.university.localeCompare(b.university, 'sv'))
     .map((program) => ({ program, chance: score === null ? null : admissionChance(score, program) }));
+}
+
+/** Översikten grupperad per programtyp (bokstavsordning); inom gruppen behålls översiktens ordning (högst gräns först). */
+export function groupedAdmissionOverview(score: number | null) {
+  const overview = admissionOverview(score);
+  return admissionProgramTypes().map((t) => {
+    const items = overview.filter((o) => o.program.name === t.name);
+    return {
+      name: t.name,
+      items,
+      min: t.minCutoff,
+      max: t.maxCutoff,
+      reached: items.filter((o) => o.chance === 'margin' || o.chance === 'in').length,
+    };
+  });
 }

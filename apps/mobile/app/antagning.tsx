@@ -42,6 +42,9 @@ export default function AdmissionScreen() {
       </T>
       <Card>
         <T bold>Program du siktar på</T>
+        <T size="xs" muted>
+          Välj program och sedan lärosäte.
+        </T>
         <ProgramPicker value={d.profile.targetProgram} onChange={(c) => void choose(c)} />
         <T size="sm" muted>
           {program

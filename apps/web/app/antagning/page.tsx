@@ -37,9 +37,9 @@ function Admission() {
       <TopBar title="Var kan jag komma in?" back="/statistik" />
       <div className="card stack-sm">
         <label className="field" htmlFor="program">
-          Program du siktar på
+          Program du siktar på – välj program och sedan lärosäte
         </label>
-        <ProgramSelect id="program" value={d.profile.targetProgram} onChange={(c) => void choose(c)} />
+        <ProgramSelect id="program" value={d.profile.targetProgram} onChange={(c) => void choose(c)} clearOnTypeChange={false} />
         <p className="small muted">
           {program
             ? `Gränsen var ${formatHp(program.hpCutoff)}. Ditt mål ${formatHp(d.profile.targetScore)} ger ${

@@ -8,9 +8,14 @@ import {
   ADMISSION_SOURCE,
   admissionChance,
   admissionOverview,
+  admissionProgramTypes,
+  alternativeLabels,
   findProgram,
   formatHp,
+  groupedAdmissionOverview,
+  programDetail,
   programTarget,
+  programsOfType,
   type AdmissionChance,
   type AdmissionProgram,
 } from '@hpq/types';
@@ -36,35 +41,64 @@ export function SourceNote() {
   );
 }
 
-/** Välj program som lista (inga extra inbyggda moduler). null = inget program. */
+const cutoffRange = (min: number, max: number) => (min === max ? formatHp(min) : `${formatHp(min)}–${formatHp(max)}`);
+
+/** Välj program i två steg som listor (inga extra inbyggda moduler): först programtyp, sedan lärosäte. null = inget program. */
 export function ProgramPicker({ value, onChange }: { value: string | null; onChange: (code: string | null) => void }) {
   const [open, setOpen] = useState(false);
+  const [type, setType] = useState<string | null>(null);
   const current = findProgram(value);
-  const sorted = [...ADMISSION_PROGRAMS].sort((a, b) => programLabel(a).localeCompare(programLabel(b), 'sv'));
+  const alternatives = type ? programsOfType(type) : [];
+  const labels = alternativeLabels(alternatives);
+  const close = () => {
+    setOpen(false);
+    setType(null);
+  };
+  const pick = (code: string | null) => {
+    onChange(code);
+    close();
+  };
   return (
     <View style={{ gap: 8 }}>
-      <Button variant="secondary" title={current ? `${programLabel(current)} ▾` : 'Välj program ▾'} onPress={() => setOpen((o) => !o)} />
-      {open && (
+      <Button
+        variant="secondary"
+        title={current ? `${programLabel(current)} ▾` : 'Välj program ▾'}
+        onPress={() => (open ? close() : setOpen(true))}
+      />
+      {open && !type && (
         <View style={{ gap: 6 }}>
-          <Choice
-            label="Inget program"
-            sub="Välj målet själv"
-            selected={!current}
-            onPress={() => {
-              onChange(null);
-              setOpen(false);
-            }}
-          />
-          {sorted.map((p) => (
+          <T size="sm" muted>
+            Steg 1 av 2: välj program
+          </T>
+          <Choice label="Inget program" sub="Välj målet själv" selected={!current} onPress={() => pick(null)} />
+          {admissionProgramTypes().map((t) => (
+            <Choice
+              key={t.name}
+              label={t.name}
+              sub={`${t.count === 1 ? '1 alternativ' : `${t.count} alternativ`} · gräns ${cutoffRange(t.minCutoff, t.maxCutoff)}`}
+              selected={current?.name === t.name}
+              onPress={() => {
+                const ps = programsOfType(t.name);
+                if (ps.length === 1) pick(ps[0]!.code);
+                else setType(t.name);
+              }}
+            />
+          ))}
+        </View>
+      )}
+      {open && type && (
+        <View style={{ gap: 6 }}>
+          <T size="sm" muted>
+            Steg 2 av 2: välj lärosäte för {type}
+          </T>
+          <Button variant="ghost" title="← Byt program" onPress={() => setType(null)} style={{ alignSelf: 'flex-start' }} />
+          {alternatives.map((p) => (
             <Choice
               key={p.code}
-              label={programLabel(p)}
+              label={labels.get(p.code) ?? p.university}
               sub={`Gräns ${formatHp(p.hpCutoff)} → mål ${formatHp(programTarget(p))}`}
               selected={current?.code === p.code}
-              onPress={() => {
-                onChange(p.code);
-                setOpen(false);
-              }}
+              onPress={() => pick(p.code)}
             />
           ))}
         </View>
@@ -91,11 +125,11 @@ export function AdmissionSummary({ e, programCode }: { e: ScoreSummary; programC
         </Row>
         {score === null ? (
           <T size="sm" muted>
-            När du har ett HP-estimat ser du här vilka av de {ADMISSION_PROGRAMS.length} populäraste programmen du når.
+            När du har ett HP-estimat ser du här vilka av {ADMISSION_PROGRAMS.length} programalternativ du når.
           </T>
         ) : (
           <T size="sm">
-            Med {formatHp(score)} når du {reached} av {ADMISSION_PROGRAMS.length} populära program
+            Med {formatHp(score)} når du {reached} av {ADMISSION_PROGRAMS.length} programalternativ
             {close > 0 ? ` – och ${close} till ligger nära` : ''}.
           </T>
         )}
@@ -112,10 +146,11 @@ export function AdmissionSummary({ e, programCode }: { e: ScoreSummary; programC
   );
 }
 
-/** Hela listan med gräns, mål och chans per program. */
+/** Hela listan, grupperad per programtyp, med gräns, mål och chans per lärosäte. */
 export function AdmissionList({ e, programCode }: { e: ScoreSummary; programCode: string | null }) {
   const c = useColors();
   const score = e.sufficient ? e.total : null;
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   return (
     <Card>
       <T bold>Program och gränser</T>
@@ -128,38 +163,61 @@ export function AdmissionList({ e, programCode }: { e: ScoreSummary; programCode
           Jämfört med ditt estimat {formatHp(score)} (troligt intervall {formatHp(e.low)}–{formatHp(e.high)}).
         </T>
       )}
-      {admissionOverview(score).map(({ program: p, chance }) => (
-        <View
-          key={p.code}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            padding: 6,
-            borderRadius: 10,
-            backgroundColor: p.code === programCode ? c.surfaceMuted : undefined,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <T size="sm" bold>
-              {p.name}
-              {p.code === programCode ? ' ⭐' : ''}
-            </T>
-            <T size="xs" muted>
-              {p.university} · {p.admittedViaHp} antagna via HP
-            </T>
+      {groupedAdmissionOverview(score).map((g) => {
+        const mine = g.items.some((o) => o.program.code === programCode);
+        const isOpen = expanded[g.name] ?? mine;
+        return (
+          <View key={g.name} style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: 6, gap: 4 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isOpen }}
+              onPress={() => setExpanded((x) => ({ ...x, [g.name]: !isOpen }))}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}
+            >
+              <T size="sm" bold style={{ flex: 1 }}>
+                {isOpen ? '▾' : '▸'} {g.name}
+                {mine ? ' ⭐' : ''}
+              </T>
+              <T size="xs" muted>
+                {score !== null ? `${g.reached} av ${g.items.length}` : `${g.items.length} alt.`} · {cutoffRange(g.min, g.max)}
+              </T>
+            </Pressable>
+            {isOpen &&
+              g.items.map(({ program: p, chance }) => (
+                <View
+                  key={p.code}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: 6,
+                    borderRadius: 10,
+                    backgroundColor: p.code === programCode ? c.surfaceMuted : undefined,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <T size="sm" bold>
+                      {p.university}
+                      {p.code === programCode ? ' ⭐' : ''}
+                    </T>
+                    <T size="xs" muted>
+                      {[programDetail(p), `${p.admittedViaHp} antagna via HP`].filter(Boolean).join(' · ')}
+                    </T>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <T size="sm" bold>
+                      {formatHp(p.hpCutoff)}
+                    </T>
+                    <T size="xs" muted>
+                      mål {formatHp(programTarget(p))}
+                    </T>
+                  </View>
+                  {chance && <ChancePill chance={chance} />}
+                </View>
+              ))}
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <T size="sm" bold>
-              {formatHp(p.hpCutoff)}
-            </T>
-            <T size="xs" muted>
-              mål {formatHp(programTarget(p))}
-            </T>
-          </View>
-          {chance && <ChancePill chance={chance} />}
-        </View>
-      ))}
+        );
+      })}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {CHANCES.map((ch) => (
           <View key={ch} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
