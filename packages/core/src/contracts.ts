@@ -14,6 +14,7 @@ import type {
 import type { HpEstimate, Reliability } from '@hpq/scoring';
 import type { DailyGoalState, LevelInfo, StreakState, WeeklyGoalState } from '@hpq/gamification';
 import type { Recommendation } from './recommendations';
+import type { AnalysisData } from './analysis';
 
 /** Delade API-kontrakt mellan server (apps/web/api) och klienter (webb + mobil). */
 
@@ -350,6 +351,8 @@ export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
   getStats(): Promise<StatsData>;
+  /** Fördjupad analys: heatmap, felanalys, tidsåtgång och prognos (issue #10). */
+  getAnalysis(): Promise<AnalysisData>;
   getProgress(): Promise<ProgressData>;
   getProfile(): Promise<Profile>;
   updateProfile(update: ProfileUpdate): Promise<Profile>;

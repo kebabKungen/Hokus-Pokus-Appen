@@ -33,6 +33,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor,mailpit
       - run: pnpm db:test

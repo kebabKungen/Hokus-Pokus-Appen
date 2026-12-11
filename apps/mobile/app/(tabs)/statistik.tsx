@@ -1,7 +1,8 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { SECTIONS, formatDuration, formatHp, formatPercent } from '@hpq/types';
-import { Bar, Card, ErrorView, Loading, Row, Screen, SectionPill, T } from '@/components';
+import { Bar, Button, Card, ErrorView, Loading, Row, Screen, SectionPill, T } from '@/components';
 import { getApi } from '@/client';
 import { ScoreCard } from '@/ScoreCard';
 import { PopulationCard } from '@/NormalCurve';
@@ -40,6 +41,7 @@ export default function Stats() {
     <Screen>
       <T size="xxl" bold>Statistik</T>
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <Button variant="secondary" title="🔍 Analys" onPress={() => router.push('/analys')} />
       <PopulationCard population={s.population} />
       <Card>
         <T bold>HP-estimat över tid</T>

@@ -18,6 +18,7 @@ import {
   setAiModel,
   setAiModelSchema,
 } from './ai-practice';
+import { getAnalysis } from './analysis';
 import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
 import { cheerFriend, friendRequestSchema, getFriends, getLeaderboard, removeFriend, respondFriendRequest, sendFriendRequest } from './friends';
 import { createChallenge, createChallengeSchema, declineChallenge, listChallenges, startChallenge } from './challenges';
@@ -53,6 +54,7 @@ type Handler = (ctx: ServerContext, userId: string, params: string[], body: unkn
 const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/dashboard$/, handler: (c, u) => getDashboard(c, u) },
   { method: 'GET', pattern: /^\/stats$/, handler: (c, u) => getStats(c, u) },
+  { method: 'GET', pattern: /^\/analysis$/, handler: (c, u) => getAnalysis(c, u) },
   { method: 'GET', pattern: /^\/progress$/, handler: (c, u) => getProgress(c, u) },
   { method: 'GET', pattern: /^\/profile$/, handler: (c, u) => getProfile(c, u) },
   { method: 'PATCH', pattern: /^\/profile$/, handler: (c, u, _p, b) => updateProfile(c, u, profileUpdateSchema.parse(b)) },

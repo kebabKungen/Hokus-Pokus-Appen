@@ -25,6 +25,12 @@ function Stats() {
     <div className="stack">
       <TopBar title="Statistik" />
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <Link href="/statistik/analys" className="card clickable row">
+        <span className="bold">🔍 Analys</span>
+        <span className="small muted">Heatmap, felmönster, tidsåtgång och prognos</span>
+        <span className="spacer" />
+        <span>›</span>
+      </Link>
       <PopulationCard population={s.population} />
       <div className="card stack-sm">
         <div className="bold">HP-estimat över tid</div>

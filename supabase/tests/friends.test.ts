@@ -4,7 +4,7 @@ import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@hpq/database';
 import { decideWinner, handleApi, type ServerContext } from '@hpq/server';
-import type { ChallengeView, DashboardData, FriendsData, LeaderboardData } from '@hpq/core';
+import type { AnalysisData, ChallengeView, DashboardData, FriendsData, LeaderboardData } from '@hpq/core';
 import type { AnswerEvent, SessionPayload, SessionResult } from '@hpq/types';
 import { localEnv } from './env';
 
@@ -307,5 +307,49 @@ describe('adaptiv träning (issue #9)', () => {
     const s = await as<SessionPayload>(n, 'POST', '/sessions', { mode: 'quick', questionCount: 5 });
     expect(s.status).toBe(200);
     expect(s.body.adaptive).toBeUndefined();
+  });
+});
+
+describe('analys (issue #10)', () => {
+  it('räknar från användarens egna svar', async () => {
+    const [a] = users as [User];
+    const res = await as<AnalysisData>(a, 'GET', '/analysis');
+    expect(res.status).toBe(200);
+    const x = res.body;
+    const rows = (
+      await db.query(
+        `select pa.is_correct, pa.time_spent_ms, q.passage_id is not null as has_passage
+         from practice_answers pa join questions q on q.id = pa.question_id where pa.user_id = $1`,
+        [a.id],
+      )
+    ).rows as { is_correct: boolean; time_spent_ms: number; has_passage: boolean }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(x.answers).toBe(rows.length);
+    expect(x.errors.wrong).toBe(rows.filter((r) => !r.is_correct).length);
+    expect(x.errors.rushed + x.errors.slow + x.errors.other).toBe(x.errors.wrong);
+    expect(x.errors.passage.answers).toBe(rows.filter((r) => r.has_passage).length);
+    expect(x.errors.passage.answers + x.errors.standalone.answers).toBe(rows.length);
+    // Heatmapen täcker 8 veckor och alla svar ligger i fönstret (testklockan är nära nu).
+    expect(x.heatmap.weeks).toHaveLength(8);
+    const inMap = x.heatmap.rows.reduce((s, r) => s + r.cells.reduce((t, c) => t + c.answers, 0), 0);
+    expect(inMap).toBe(rows.length);
+    expect(x.time.reduce((s, t) => s + t.answers, 0)).toBe(rows.length);
+    for (const t of x.time) expect(t.budgetSec).toBeGreaterThan(0);
+    // För kort historik för prognos.
+    expect(['ok', 'insufficient']).toContain(x.forecast.status);
+    expect(x.studyPlan.status).toBe('insufficient');
+  });
+
+  it('ny användare får tomma värden', async () => {
+    const fresh = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
+    const { data } = await fresh.auth.signUp({ email: `test-srv-friend-analys-${Date.now()}@example.com`, password: 'hemligt-lösenord-123' });
+    const n: User = { id: data.user!.id, token: data.session!.access_token, username: 'analys' };
+    const res = await as<AnalysisData>(n, 'GET', '/analysis');
+    expect(res.status).toBe(200);
+    expect(res.body.answers).toBe(0);
+    expect(res.body.time).toEqual([]);
+    expect(res.body.forecast.status).toBe('insufficient');
+    expect(res.body.heatmap.rows.every((r) => r.cells.every((c) => c.accuracy === null))).toBe(true);
+    expect((await handleApi(ctx, { method: 'GET', path: '/analysis', authorization: null })).status).toBe(401);
   });
 });
