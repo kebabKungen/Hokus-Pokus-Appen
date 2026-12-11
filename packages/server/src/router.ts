@@ -21,6 +21,7 @@ import {
 import { getAnalysis } from './analysis';
 import { buyItem, buyItemSchema, equipItem, equipItemSchema, getShop } from './shop';
 import { explainQuestion, reflectInputSchema, reflectOnQuestion } from './explain';
+import { listSaved, removeSaved, savedIds, saveQuestion, saveQuestionSchema, updateSavedNote, updateSavedNoteSchema } from './saved';
 import { cheerFriend, friendRequestSchema, getFriends, getLeaderboard, removeFriend, respondFriendRequest, sendFriendRequest } from './friends';
 import { createChallenge, createChallengeSchema, declineChallenge, listChallenges, startChallenge } from './challenges';
 import { abandonSession, createSession, finishSession, getSession, getSessionResult, submitAnswers } from './sessions';
@@ -66,6 +67,15 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
       return equipItem(c, u, slot, code);
     },
   },
+  { method: 'GET', pattern: /^\/saved$/, handler: (c, u) => listSaved(c, u) },
+  { method: 'GET', pattern: /^\/saved\/ids$/, handler: (c, u) => savedIds(c, u) },
+  { method: 'POST', pattern: /^\/saved$/, handler: (c, u, _p, b) => saveQuestion(c, u, parseWithMessage(saveQuestionSchema, b)) },
+  {
+    method: 'PATCH',
+    pattern: /^\/saved\/([\w-]+)$/,
+    handler: (c, u, p, b) => updateSavedNote(c, u, p[0]!, parseWithMessage(updateSavedNoteSchema, b).note),
+  },
+  { method: 'DELETE', pattern: /^\/saved\/([\w-]+)$/, handler: (c, u, p) => removeSaved(c, u, p[0]!) },
   { method: 'GET', pattern: /^\/progress$/, handler: (c, u) => getProgress(c, u) },
   { method: 'GET', pattern: /^\/profile$/, handler: (c, u) => getProfile(c, u) },
   { method: 'PATCH', pattern: /^\/profile$/, handler: (c, u, _p, b) => updateProfile(c, u, profileUpdateSchema.parse(b)) },

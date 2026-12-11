@@ -111,5 +111,11 @@ export function createApiClient(opts: ApiClientOptions): Api {
     getShop: () => request('GET', '/shop'),
     buyItem: (code) => request('POST', '/shop/buy', { code }),
     equipItem: (slot, code) => request('POST', '/shop/equip', { slot, code }),
+    getSaved: () => request('GET', '/saved'),
+    getSavedIds: () => request('GET', '/saved/ids'),
+    // Kan behöva hämta förklaringen ur AI-cachen.
+    saveQuestion: (input) => request('POST', '/saved', input, 120_000),
+    updateSavedNote: (questionId, note) => request('PATCH', `/saved/${encodeURIComponent(questionId)}`, { note }),
+    removeSaved: (questionId) => request('DELETE', `/saved/${encodeURIComponent(questionId)}`),
   };
 }

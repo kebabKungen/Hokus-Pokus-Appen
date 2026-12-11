@@ -524,6 +524,7 @@ export async function exportData(ctx: ServerContext, userId: string): Promise<un
     'user_achievements',
     'streak_days',
     'daily_goals',
+    'saved_questions',
   ] as const;
   const out: Record<string, unknown> = {
     exportedAt: ctx.now().toISOString(),

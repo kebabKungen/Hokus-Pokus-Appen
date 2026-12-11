@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { SECTIONS, SESSION_MODE_LABELS, formatDuration, formatHp, formatHpDelta, formatPercent, type SectionCode } from '@hpq/types';
+import type { SavedQuestionIds } from '@hpq/core';
 import { AppShell } from '@/components/AppShell';
 import { Reflect } from '@/components/Reflect';
 import { Explain, useAiEnabled } from '@/components/Explain';
 import { Mascot } from '@/components/Mascot';
 import { Celebration } from '@/components/Avatar';
 import { QuestionView } from '@/components/QuestionView';
+import { SaveQuestion } from '@/components/SaveQuestion';
 import { AchievementToasts, Bar, ErrorBox, Loading, SectionPill, iconFor } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { useStartSession } from '@/lib/start';
@@ -18,12 +20,20 @@ function Result() {
   const { id } = useParams<{ id: string }>();
   const { data, error, loading, reload } = useData(async () => {
     const api = getApi();
-    const [result, session, profile] = await Promise.all([api.getSessionResult(id), api.getSession(id), api.getProfile().catch(() => null)]);
-    return { result, session, profile };
+    const [result, session, profile, saved] = await Promise.all([
+      api.getSessionResult(id),
+      api.getSession(id),
+      api.getProfile().catch(() => null),
+      api.getSavedIds().catch((): SavedQuestionIds => ({ questionIds: [], withExplanation: [] })),
+    ]);
+    return { result, session, profile, saved };
   }, [id]);
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
   const [onlyWrong, setOnlyWrong] = useState(false);
+  // Sparade frågor (issue #14): ändringar sedan sidan laddades, och frågor med hämtad förklaring.
+  const [savedNow, setSavedNow] = useState<Record<string, { saved: boolean; withExplanation: boolean }>>({});
+  const [explained, setExplained] = useState<Set<string>>(new Set());
   const ai = useAiEnabled();
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorBox message={error ?? ''} retry={reload} />;
@@ -130,6 +140,7 @@ function Result() {
           const q = s.questions.find((x) => x.id === item.questionId);
           if (!q) return null;
           const idx = r.review.indexOf(item) + 1;
+          const isSaved = savedNow[q.id]?.saved ?? data.saved.questionIds.includes(q.id);
           return (
             <div key={item.questionId} className="card stack-sm">
               <button className="row btn ghost" style={{ padding: 0, minHeight: 0, width: '100%', textAlign: 'left' }} onClick={() => setOpen(open === q.id ? null : q.id)} aria-expanded={open === q.id}>
@@ -137,6 +148,7 @@ function Result() {
                 <span className="bold">{idx}.</span>
                 <SectionPill section={q.section} />
                 <span className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{q.stem}</span>
+                {isSaved && <span aria-label="Sparad" title="Sparad">🔖</span>}
               </button>
               {open === q.id && (
                 <QuestionView
@@ -148,7 +160,19 @@ function Result() {
                   disabled
                 />
               )}
-              {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
+              {open === q.id && ai && (
+                <Explain sessionId={s.id} questionId={q.id} onExplained={() => setExplained((cur) => new Set(cur).add(q.id))} />
+              )}
+              {open === q.id && (
+                <SaveQuestion
+                  sessionId={s.id}
+                  questionId={q.id}
+                  saved={isSaved}
+                  withExplanation={savedNow[q.id]?.withExplanation ?? data.saved.withExplanation.includes(q.id)}
+                  explained={explained.has(q.id)}
+                  onChange={(saved, withExplanation) => setSavedNow((cur) => ({ ...cur, [q.id]: { saved, withExplanation } }))}
+                />
+              )}
               {open === q.id && ai && item.selectedOptionId && !item.isCorrect && q.provenance !== 'AI_GENERATED' && (
                 <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
               )}

@@ -71,7 +71,7 @@ function tableText(t: DataTable): string {
   return [t.caption, t.columns.join(' | '), ...rows, t.note].filter(Boolean).join('\n');
 }
 
-interface AnsweredQuestion {
+export interface AnsweredQuestion {
   question: Question;
   passageText: string | null;
   media: NonNullable<Question['media']>;
@@ -83,7 +83,7 @@ interface AnsweredQuestion {
  * Hämtar frågan i passet med facit och användarens senaste svar. Facit avslöjas
  * bara när användaren redan svarat på frågan, och i fullprov först efter inlämning.
  */
-async function loadAnsweredQuestion(
+export async function loadAnsweredQuestion(
   ctx: ServerContext,
   userId: string,
   sessionId: string,

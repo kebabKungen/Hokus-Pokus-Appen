@@ -20,6 +20,32 @@ describe('router', () => {
   });
 });
 
+describe('sparade frågor (issue #14)', () => {
+  it('kräver inloggning på alla vägar', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    for (const [method, path] of [
+      ['GET', '/saved'],
+      ['GET', '/saved/ids'],
+      ['POST', '/saved'],
+      ['PATCH', `/saved/${id}`],
+      ['DELETE', `/saved/${id}`],
+    ] as const) {
+      expect((await handleApi(ctx, { method, path, authorization: null })).status).toBe(401);
+    }
+    expect((await handleApi(ctx, { method: 'PUT', path: '/saved', authorization: null })).status).toBe(405);
+  });
+  it('validerar indata', async () => {
+    const { saveQuestionSchema, updateSavedNoteSchema } = await import('./saved');
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(saveQuestionSchema.parse({ sessionId: id, questionId: id })).toEqual({ sessionId: id, questionId: id, withExplanation: false, note: null });
+    expect(saveQuestionSchema.safeParse({ sessionId: 'x', questionId: id }).success).toBe(false);
+    expect(saveQuestionSchema.parse({ sessionId: id, questionId: id, note: '  bra fråga ' }).note).toBe('bra fråga');
+    expect(updateSavedNoteSchema.parse({ note: '   ' }).note).toBeNull();
+    expect(updateSavedNoteSchema.parse({}).note).toBeNull();
+    expect(updateSavedNoteSchema.safeParse({ note: 'x'.repeat(501) }).success).toBe(false);
+  });
+});
+
 describe('sanitizeProviderMessage', () => {
   it('tar bort nycklar och kortar texten', async () => {
     const { sanitizeProviderMessage } = await import('./ai-practice');

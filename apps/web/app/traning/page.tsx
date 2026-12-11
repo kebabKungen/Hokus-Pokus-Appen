@@ -50,6 +50,11 @@ function Training() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
+      <Link href="/sparade" className="card clickable row">
+        <span className="bold">🔖 Sparade frågor</span>
+        <span className="small muted">Frågor och förklaringar du sparat för att gå igenom igen</span>
+      </Link>
+
       <AiPracticeCard />
 
       <div className="card stack">

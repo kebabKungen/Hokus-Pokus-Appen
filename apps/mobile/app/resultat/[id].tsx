@@ -4,7 +4,9 @@ import { Pressable, View } from 'react-native';
 import { SESSION_MODE_LABELS, formatHp, formatHpDelta, formatPercent, type SectionCode } from '@hpq/types';
 import { Bar, Button, Card, ErrorView, Loading, Mascot, Row, Screen, SectionPill, T } from '@/components';
 import { getApi } from '@/client';
+import type { SavedQuestionIds } from '@hpq/core';
 import { Explain, useAiEnabled } from '@/Explain';
+import { SaveQuestion } from '@/SaveQuestion';
 import { QuestionView } from '@/QuestionView';
 import { Reflect } from '@/Reflect';
 import { useStartSession } from '@/start';
@@ -16,11 +18,19 @@ export default function Result() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, reload } = useData(async () => {
-    const [result, session, profile] = await Promise.all([getApi().getSessionResult(id), getApi().getSession(id), getApi().getProfile().catch(() => null)]);
-    return { result, session, profile };
+    const [result, session, profile, saved] = await Promise.all([
+      getApi().getSessionResult(id),
+      getApi().getSession(id),
+      getApi().getProfile().catch(() => null),
+      getApi().getSavedIds().catch((): SavedQuestionIds => ({ questionIds: [], withExplanation: [] })),
+    ]);
+    return { result, session, profile, saved };
   }, [id]);
   const { start, busy } = useStartSession();
   const [open, setOpen] = useState<string | null>(null);
+  // Sparade frågor (issue #14): ändringar sedan skärmen laddades, och frågor med hämtad förklaring.
+  const [savedNow, setSavedNow] = useState<Record<string, { saved: boolean; withExplanation: boolean }>>({});
+  const [explained, setExplained] = useState<Set<string>>(new Set());
   const ai = useAiEnabled();
   if (loading && !data) return <Loading />;
   if (!data) return <Screen><ErrorView message={error ?? ''} retry={reload} /></Screen>;
@@ -92,6 +102,7 @@ export default function Result() {
       {r.review.map((item, i) => {
         const q = s.questions.find((x) => x.id === item.questionId);
         if (!q) return null;
+        const isSaved = savedNow[q.id]?.saved ?? data.saved.questionIds.includes(q.id);
         return (
           <Card key={item.questionId}>
             <Pressable onPress={() => setOpen(open === q.id ? null : q.id)} accessibilityRole="button">
@@ -100,6 +111,7 @@ export default function Result() {
                 <T bold>{i + 1}.</T>
                 <SectionPill section={q.section} />
                 <T size="sm" style={{ flex: 1 }}>{q.stem.length > 60 ? `${q.stem.slice(0, 60)}…` : q.stem}</T>
+                {isSaved && <T>🔖</T>}
               </Row>
             </Pressable>
             {open === q.id && (
@@ -112,7 +124,19 @@ export default function Result() {
                 disabled
               />
             )}
-            {open === q.id && ai && <Explain sessionId={s.id} questionId={q.id} />}
+            {open === q.id && ai && (
+              <Explain sessionId={s.id} questionId={q.id} onExplained={() => setExplained((cur) => new Set(cur).add(q.id))} />
+            )}
+            {open === q.id && (
+              <SaveQuestion
+                sessionId={s.id}
+                questionId={q.id}
+                saved={isSaved}
+                withExplanation={savedNow[q.id]?.withExplanation ?? data.saved.withExplanation.includes(q.id)}
+                explained={explained.has(q.id)}
+                onChange={(saved, withExplanation) => setSavedNow((cur) => ({ ...cur, [q.id]: { saved, withExplanation } }))}
+              />
+            )}
             {open === q.id && ai && item.selectedOptionId && !item.isCorrect && q.provenance !== 'AI_GENERATED' && (
               <Reflect key={q.id} sessionId={s.id} questionId={q.id} />
             )}

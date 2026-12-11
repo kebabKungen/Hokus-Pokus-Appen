@@ -27,13 +27,23 @@ export function useAiEnabled(): boolean {
   return on;
 }
 
-export function Explain({ sessionId, questionId }: { sessionId: string; questionId: string }) {
+export function Explain({
+  sessionId,
+  questionId,
+  onExplained,
+}: {
+  sessionId: string;
+  questionId: string;
+  /** Anropas när förklaringen hämtats (t.ex. så att den kan sparas). */
+  onExplained?: () => void;
+}) {
   const c = useColors();
   const [state, setState] = useState<{ busy: boolean; data?: QuestionExplanation; error?: string }>({ busy: false });
   async function run() {
     setState({ busy: true });
     try {
       setState({ busy: false, data: await getApi().explainQuestion(sessionId, questionId) });
+      onExplained?.();
     } catch (e) {
       setState({ busy: false, error: e instanceof Error ? e.message : 'Något gick fel' });
     }
@@ -47,6 +57,12 @@ export function Explain({ sessionId, questionId }: { sessionId: string; question
       </View>
     );
   }
+  return <ExplanationCard x={x} />;
+}
+
+/** Visar en AI-förklaring (hämtad nu eller sparad tidigare). */
+export function ExplanationCard({ x }: { x: QuestionExplanation['explanation'] }) {
+  const c = useColors();
   return (
     <View style={{ gap: 6, padding: 12, borderRadius: 12, backgroundColor: c.surfaceMuted }} accessibilityLiveRegion="polite">
       <T bold>Förklaring (rätt svar: {x.correctOptionLabel})</T>

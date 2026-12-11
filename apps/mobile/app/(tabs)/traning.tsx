@@ -36,6 +36,11 @@ export default function Training() {
         <Button variant="secondary" title="Välj prov" onPress={() => router.push('/prov')} />
       </Card>
       {error && <T color={c.danger}>{error}</T>}
+      <Card>
+        <T bold>🔖 Sparade frågor</T>
+        <T size="sm" muted>Frågor och förklaringar du sparat för att gå igenom igen</T>
+        <Button variant="secondary" title="Visa sparade" onPress={() => router.push('/sparade')} />
+      </Card>
       <AiPracticeCard />
       <Card>
         <T size="lg" bold>Välj delprov</T>

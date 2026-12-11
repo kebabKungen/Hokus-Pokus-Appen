@@ -767,6 +767,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"saved_questions": {
+                  Row: {
+                    "created_at": string,"explanation": Json | null,"note": string | null,"question_id": string,"selected_option_id": string | null,"session_id": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"explanation"?: Json | null,"note"?: string | null,"question_id": string,"selected_option_id"?: string | null,"session_id"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"explanation"?: Json | null,"note"?: string | null,"question_id"?: string,"selected_option_id"?: string | null,"session_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_questions_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "published_questions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_questions_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "questions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_questions_selected_option_id_fkey"
+      columns: ["selected_option_id"]
+isOneToOne: false
+      referencedRelation: "question_options"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_questions_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "practice_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_questions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"score_estimates": {
                   Row: {
                     "answers": number,"computed_at": string,"coverage": number,"id": string,"inputs_hash": string,"is_personal_best": boolean,"model_version": string,"norm_source": string,"quant": number,"quant_high": number,"quant_low": number,"reliability": string,"sections": NonNullable<Json>,"sufficient": boolean,"total": number,"total_high": number,"total_low": number,"total_median": number,"user_id": string,"verbal": number,"verbal_high": number,"verbal_low": number

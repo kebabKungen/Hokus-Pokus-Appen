@@ -25,27 +25,40 @@ export function useAiEnabled(): boolean {
   return on;
 }
 
-export function Explain({ sessionId, questionId }: { sessionId: string; questionId: string }) {
+export function Explain({
+  sessionId,
+  questionId,
+  onExplained,
+}: {
+  sessionId: string;
+  questionId: string;
+  /** Anropas när förklaringen hämtats (t.ex. så att den kan sparas). */
+  onExplained?: () => void;
+}) {
   const [state, setState] = useState<{ busy: boolean; data?: QuestionExplanation; error?: string }>({ busy: false });
   async function run() {
     setState({ busy: true });
     try {
       setState({ busy: false, data: await getApi().explainQuestion(sessionId, questionId) });
+      onExplained?.();
     } catch (e) {
       setState({ busy: false, error: e instanceof Error ? e.message : 'Något gick fel' });
     }
   }
   const x = state.data?.explanation;
-  if (!x) {
-    return (
-      <div className="stack-sm">
-        <button className="btn secondary" disabled={state.busy} onClick={run}>
-          {state.busy ? 'Hämtar förklaring…' : '✨ Förklara'}
-        </button>
-        {state.error && <p className="small" role="alert" style={{ color: 'var(--c-danger)' }}>{state.error}</p>}
-      </div>
-    );
-  }
+  if (x) return <ExplanationCard x={x} />;
+  return (
+    <div className="stack-sm">
+      <button className="btn secondary" disabled={state.busy} onClick={run}>
+        {state.busy ? 'Hämtar förklaring…' : '✨ Förklara'}
+      </button>
+      {state.error && <p className="small" role="alert" style={{ color: 'var(--c-danger)' }}>{state.error}</p>}
+    </div>
+  );
+}
+
+/** Visar en AI-förklaring (hämtad nu eller sparad tidigare). */
+export function ExplanationCard({ x }: { x: QuestionExplanation['explanation'] }) {
   return (
     <div className="card stack-sm" aria-live="polite">
       <div className="bold">Förklaring (rätt svar: {x.correctOptionLabel})</div>

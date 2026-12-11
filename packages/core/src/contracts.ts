@@ -11,6 +11,8 @@ import type {
   AnswerEvent,
   ProfileUpdate,
   Cosmetics,
+  Passage,
+  Question,
 } from '@hpq/types';
 import type { HpEstimate, Reliability } from '@hpq/scoring';
 import type { DailyGoalState, LevelInfo, ShopSlot, ShopVisual, StreakState, WeeklyGoalState } from '@hpq/gamification';
@@ -384,6 +386,38 @@ export interface ShopData {
   items: ShopItemView[];
 }
 
+/** En sparad fråga (issue #14) med facit, ditt svar och sparad förklaring. */
+export interface SavedQuestionItem {
+  questionId: string;
+  sessionId: string | null;
+  question: Question;
+  passage: Passage | null;
+  correctOptionId: string | null;
+  selectedOptionId: string | null;
+  /** Ögonblicksbild av AI-förklaringen när frågan sparades. */
+  explanation: QuestionExplanation['explanation'] | null;
+  note: string | null;
+  savedAt: string;
+}
+
+export interface SavedQuestionsData {
+  items: SavedQuestionItem[];
+}
+
+export interface SavedQuestionIds {
+  questionIds: string[];
+  /** Sparade frågor som har en sparad förklaring. */
+  withExplanation: string[];
+}
+
+export interface SaveQuestionInput {
+  sessionId: string;
+  questionId: string;
+  /** Spara AI-förklaringen (hämtas ur cachen). */
+  withExplanation?: boolean;
+  note?: string | null;
+}
+
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
   getDashboard(): Promise<DashboardData>;
@@ -430,4 +464,9 @@ export interface Api {
   buyItem(code: string): Promise<ShopData>;
   /** code = null återställer standardvalet. */
   equipItem(slot: ShopSlot, code: string | null): Promise<ShopData>;
+  getSaved(): Promise<SavedQuestionsData>;
+  getSavedIds(): Promise<SavedQuestionIds>;
+  saveQuestion(input: SaveQuestionInput): Promise<SavedQuestionItem>;
+  updateSavedNote(questionId: string, note: string | null): Promise<{ ok: true }>;
+  removeSaved(questionId: string): Promise<{ ok: true }>;
 }
