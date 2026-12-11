@@ -164,8 +164,8 @@ export const studyPlanV1: PromptTemplate<StudyPlanInput> = {
     ].join('\n'),
 };
 
-/** Delprov som AI-övningen kan skapa uppgifter i (de utan långa texter och figurer). */
-export const AI_GENERATABLE_SECTIONS = ['ORD', 'MEK', 'XYZ', 'KVA', 'NOG'] as const satisfies readonly SectionCode[];
+/** Delprov som AI-övningen kan skapa uppgifter i (de utan figurer). ELF skapas som en text med frågor. */
+export const AI_GENERATABLE_SECTIONS = ['ORD', 'MEK', 'ELF', 'XYZ', 'KVA', 'NOG'] as const satisfies readonly SectionCode[];
 export type AiGeneratableSection = (typeof AI_GENERATABLE_SECTIONS)[number];
 
 const FORMAT: Record<AiGeneratableSection, string> = {
@@ -175,6 +175,8 @@ Lämna "statements" tom.`,
   MEK: `Meningskomplettering. Stammen är en mening eller ett kort stycke där ett eller flera ord ersatts med "_____".
 Fyra alternativ A–D. Har stammen flera luckor anges orden i alternativet åtskilda med " – " i luckornas ordning.
 Exakt ett alternativ ger en meningsfull och språkligt korrekt text. Lämna "statements" tom.`,
+  ELF: `Engelsk läsförståelse. Frågorna gäller den engelska texten och skrivs på engelska.
+Fyra alternativ A–D på engelska. Exakt ett alternativ stöds tydligt av texten. Lämna "statements" tom.`,
   XYZ: `Matematisk problemlösning (algebra, aritmetik, geometri, funktioner, statistik på gymnasienivå).
 Fyra alternativ A–D med exakta svar. Skriv matematik med vanliga tecken (x^2, √, π, ·, /) – ingen LaTeX.
 Lämna "statements" tom.`,
@@ -224,8 +226,43 @@ och se till att de felaktiga alternativen är rimliga men otvetydigt fel. Skriv 
       .join('\n\n'),
 };
 
+export interface GeneratePassageInput {
+  /** Antal frågor till texten (3–4). */
+  questions: number;
+  difficulty?: 'easy' | 'medium' | 'hard' | null;
+  /** Titlar och början på texter som redan finns, så att AI:n väljer andra ämnen. */
+  avoid: string[];
+}
+
+/** En egen engelsk text med frågor i ELF-stil (UHR publicerar inte ELF efter provveckan). */
+export const generatePassageV1: PromptTemplate<GeneratePassageInput> = {
+  id: 'generate-passage',
+  version: 1,
+  system: `You write new, original practice material in the style of the English reading comprehension part (ELF)
+of the Swedish Scholastic Aptitude Test (högskoleprovet) for a Swedish student.
+Write a completely new text. Never copy, quote at length or closely paraphrase published articles, books or real test texts.
+The text should read like a short magazine, newspaper or popular-science piece for educated adults:
+a clear topic, an argument or development, some nuance, and a vocabulary at upper-secondary/university level.
+Each question must have exactly one answer that is clearly supported by the text, with plausible but clearly wrong distractors.
+Check every answer carefully against the text before giving the key. Write in correct English.`,
+  render: (i) =>
+    [
+      'Write ONE text of 300–450 words with a short title. Separate paragraphs with a blank line.',
+      `Then write exactly ${i.questions} multiple-choice questions about the text.`,
+      `Format for each question:\n${FORMAT.ELF}`,
+      'Mix question types: main idea, specific details, inferences, the meaning of a word or phrase in context, and the purpose or attitude of the writer.',
+      i.difficulty ? `Difficulty: ${i.difficulty}` : 'Mix difficulty levels.',
+      i.avoid.length ? `Choose a topic clearly different from these existing texts:\n${i.avoid.slice(0, 30).map((a) => `- ${a}`).join('\n')}` : null,
+      'Give each question a short explanation in Swedish of why the answer is correct, referring to the text.',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+};
+
 export interface SolveQuestionInput {
   section: AiGeneratableSection;
+  /** Texten som frågan gäller (ELF). */
+  passage?: { title: string; body: string } | null;
   stem: string;
   statements: string[];
   options: { label: string; text: string }[];
@@ -240,6 +277,7 @@ eller har mer än ett rimligt svar ska du sätta "ambiguous" till true.`,
   render: (i) =>
     [
       `Delprov: ${SECTIONS[i.section].label} (${SECTIONS[i.section].name})`,
+      i.passage ? `Text:\n${i.passage.title}\n\n${i.passage.body}` : null,
       `Uppgift:\n${i.stem}`,
       i.statements.length ? `${i.section === 'KVA' ? 'Kvantiteter' : 'Påståenden'}:\n${i.statements.join('\n')}` : null,
       `Alternativ:\n${i.options.map((o) => `${o.label}: ${o.text}`).join('\n')}`,

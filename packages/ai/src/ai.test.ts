@@ -112,6 +112,59 @@ describe('AI-genererade uppgifter', () => {
   });
 });
 
+describe('AI-skapade ELF-texter', () => {
+  const body = (words: number) => Array.from({ length: words }, (_, i) => (i % 40 === 39 ? 'end.\n\nNew' : 'word')).join(' ');
+  const q = (stem: string, correct: 'A' | 'B' | 'C' | 'D') => ({
+    stem,
+    statements: [],
+    options: ['one', 'two', 'three', 'four'].map((text, i) => ({ label: 'ABCD'[i] as 'A', text })),
+    correctOptionLabel: correct,
+    explanation: 'Se andra stycket.',
+    difficulty: 'medium' as const,
+  });
+  const solver = (wrong: string[]) => (req: { prompt: string }) => {
+    const m = /Uppgift:\n(Q\d)/.exec(req.prompt)!;
+    expect(req.prompt).toContain('Text:\nCity Bees');
+    return { reasoning: '…', answerLabel: wrong.includes(m[1]!) ? 'D' : 'A', ambiguous: false };
+  };
+
+  it('behåller texten med godkända frågor och ger texten till kontrollen', async () => {
+    const provider = new MockProvider({
+      'generate-passage': { title: 'City Bees', body: body(320), questions: [q('Q1', 'A'), q('Q2', 'A'), q('Q3', 'A'), q('Q4', 'B')] },
+      'solve-question': solver(['Q3']),
+    });
+    const r = await new QuestionGenerationService(new AIClient(provider)).generatePassage({ questions: 4, avoid: ['Old: text'] }, 'u1');
+    expect(r.passage?.title).toBe('City Bees');
+    expect(r.accepted.map((x) => x.stem)).toEqual(['Q1', 'Q2']);
+    expect(r.rejected).toHaveLength(2);
+    expect(provider.calls[0]!.prompt).toContain('Old: text');
+  });
+
+  it('kastar texten vid för få godkända frågor eller fel längd', async () => {
+    const few = new MockProvider({
+      'generate-passage': { title: 'City Bees', body: body(320), questions: [q('Q1', 'A'), q('Q2', 'A'), q('Q3', 'A')] },
+      'solve-question': solver(['Q2', 'Q3']),
+    });
+    const r1 = await new QuestionGenerationService(new AIClient(few)).generatePassage({ questions: 3, avoid: [] }, 'u1');
+    expect(r1.passage).toBeNull();
+    expect(r1.accepted).toEqual([]);
+    expect(r1.rejected.map((x) => x.reason)).toContain('för få godkända frågor till texten');
+
+    const short = new MockProvider({
+      'generate-passage': { title: 'City Bees', body: body(120) + ' '.repeat(400), questions: [q('Q1', 'A'), q('Q2', 'A')] },
+      'solve-question': solver([]),
+    });
+    const r2 = await new QuestionGenerationService(new AIClient(short)).generatePassage({ questions: 2, avoid: [] }, 'u1');
+    expect(r2.passage).toBeNull();
+    expect(short.calls.filter((c) => c.task === 'solve-question')).toHaveLength(0);
+  });
+
+  it('ELF-frågor ska ha fyra alternativ och inga påståenden', () => {
+    expect(checkGeneratedQuestion('ELF', q('Why?', 'A')).ok).toBe(true);
+    expect(checkGeneratedQuestion('ELF', { ...q('Why?', 'A'), statements: ['x', 'y'] }).ok).toBe(false);
+  });
+});
+
 describe('egen AI-instruktion', () => {
   it('läggs avgränsad efter reglerna och påverkar inte utan text', () => {
     expect(withUserInstructions('REGLER', '  ')).toBe('REGLER');

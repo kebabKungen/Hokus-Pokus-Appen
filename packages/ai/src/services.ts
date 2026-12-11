@@ -3,6 +3,7 @@ import { AIError, type AiImage, type ChatTurn } from './provider';
 import { KVA_FIXED_OPTIONS, NOG_FIXED_OPTIONS } from '@hpq/types';
 import {
   explainAnswerV2,
+  generatePassageV1,
   generateQuestionsV1,
   reflectOnMistakeV1,
   withUserInstructions,
@@ -11,6 +12,7 @@ import {
   studyPlanV1,
   type AiGeneratableSection,
   type ExplainInput,
+  type GeneratePassageInput,
   type GenerateQuestionsInput,
   type MistakeInput,
   type ReflectInput,
@@ -20,6 +22,7 @@ import {
   blindSolutionSchema,
   explanationSchema,
   generatedBatchSchema,
+  generatedPassageSetSchema,
   type GeneratedQuestion,
   mistakeAnalysisSchema,
   reflectionReplySchema,
@@ -109,7 +112,7 @@ export class AnalysisService {
   }
 }
 
-const OPTION_COUNT: Record<AiGeneratableSection, number> = { ORD: 5, MEK: 4, XYZ: 4, KVA: 4, NOG: 5 };
+const OPTION_COUNT: Record<AiGeneratableSection, number> = { ORD: 5, MEK: 4, ELF: 4, XYZ: 4, KVA: 4, NOG: 5 };
 const FIXED: Partial<Record<AiGeneratableSection, readonly { label: string; text: string }[]>> = {
   KVA: KVA_FIXED_OPTIONS,
   NOG: NOG_FIXED_OPTIONS,
@@ -153,6 +156,18 @@ export interface GenerationResult {
   costUsd: number;
 }
 
+/** Ord i en text (för längdkontrollen av ELF-texter). */
+export const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** Godkänd längd på en ELF-text i ord (prompten ber om 300–450). */
+export const ELF_WORDS = { min: 220, max: 650 } as const;
+/** Färre godkända frågor än så och texten kastas. */
+export const ELF_MIN_QUESTIONS = 2;
+
+export interface PassageGenerationResult extends GenerationResult {
+  /** null om texten underkändes (för kort/lång eller för få godkända frågor). */
+  passage: { title: string; body: string } | null;
+}
+
 /**
  * Skapar egna övningsuppgifter med användarens AI-nyckel. Varje uppgift löses en
  * gång till utan facit; bara uppgifter där den blinda lösningen ger samma svar och
@@ -170,11 +185,57 @@ export class QuestionGenerationService {
       schema: generatedBatchSchema,
       subject,
     });
-    let costUsd = batch.costUsd;
+    const r = await this.verify(input.section, batch.data.questions.slice(0, input.count), null, subject);
+    return { ...r, costUsd: r.costUsd + batch.costUsd };
+  }
+
+  /**
+   * Skapar en egen ELF-text med frågor. Varje fråga kontrolleras blint mot texten;
+   * texten behålls bara om den har rimlig längd och minst ELF_MIN_QUESTIONS godkända frågor.
+   */
+  async generatePassage(input: GeneratePassageInput, subject: string, instructions?: string | null): Promise<PassageGenerationResult> {
+    const set = await this.ai.generate({
+      task: 'generate-passage',
+      system: withUserInstructions(generatePassageV1.system, instructions),
+      prompt: generatePassageV1.render(input),
+      schema: generatedPassageSetSchema,
+      subject,
+    });
+    const passage = { title: set.data.title.trim(), body: set.data.body.trim() };
+    const words = wordCount(passage.body);
+    if (words < ELF_WORDS.min || words > ELF_WORDS.max) {
+      return {
+        passage: null,
+        accepted: [],
+        rejected: set.data.questions.map((q) => ({ stem: q.stem, reason: 'texten hade fel längd' })),
+        costUsd: set.costUsd,
+      };
+    }
+    const r = await this.verify('ELF', set.data.questions.slice(0, input.questions), passage, subject);
+    const costUsd = r.costUsd + set.costUsd;
+    if (r.accepted.length < ELF_MIN_QUESTIONS) {
+      return {
+        passage: null,
+        accepted: [],
+        rejected: [...r.rejected, ...r.accepted.map((q) => ({ stem: q.stem, reason: 'för få godkända frågor till texten' }))],
+        costUsd,
+      };
+    }
+    return { ...r, passage, costUsd };
+  }
+
+  /** Formkontroll och blind lösning (utan facit) av varje uppgift. */
+  private async verify(
+    section: AiGeneratableSection,
+    questions: GeneratedQuestion[],
+    passage: { title: string; body: string } | null,
+    subject: string,
+  ): Promise<GenerationResult> {
+    let costUsd = 0;
     const rejected: GenerationResult['rejected'] = [];
     const candidates: GeneratedQuestion[] = [];
-    for (const q of batch.data.questions.slice(0, input.count)) {
-      const r = checkGeneratedQuestion(input.section, q);
+    for (const q of questions) {
+      const r = checkGeneratedQuestion(section, q);
       if (r.ok) candidates.push(r.question);
       else rejected.push({ stem: q.stem, reason: r.reason });
     }
@@ -183,7 +244,7 @@ export class QuestionGenerationService {
         this.ai.generate({
           task: 'solve-question',
           system: solveQuestionV1.system,
-          prompt: solveQuestionV1.render({ section: input.section, stem: q.stem, statements: q.statements, options: q.options }),
+          prompt: solveQuestionV1.render({ section, passage, stem: q.stem, statements: q.statements, options: q.options }),
           schema: blindSolutionSchema,
           subject,
         }),

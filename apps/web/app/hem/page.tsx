@@ -54,6 +54,16 @@ function Home() {
         </div>
       )}
 
+      {d.bank.scarceSections.includes('ELF') && (
+        <Link href="/traning#ai-ovning" className="card clickable row" data-testid="elf-scarce">
+          <span style={{ fontSize: 24 }}>🇬🇧</span>
+          <span className="spacer small">
+            <b>{d.bank.bySection.ELF === 0 ? 'ELF saknas i träningen.' : `Bara ${d.bank.bySection.ELF} riktiga ELF-uppgifter.`}</b> UHR får bara
+            visa de engelska texterna en vecka efter provet. Skapa egna ELF-texter i AI-övningen.
+          </span>
+          <span aria-hidden>›</span>
+        </Link>
+      )}
       <ScoreCard e={d.estimate} target={d.profile.targetScore} />
       <AdmissionSummary e={d.estimate} programCode={d.profile.targetProgram} />
 

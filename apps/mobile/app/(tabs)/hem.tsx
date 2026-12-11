@@ -50,6 +50,14 @@ export default function Home() {
           <T size="sm">⚠️ Frågebanken innehåller bara testfrågor. Importera riktiga prov enligt README.</T>
         </Card>
       )}
+      {d.bank.scarceSections.includes('ELF') && (
+        <Card>
+          <T size="sm">
+            🇬🇧 {d.bank.bySection.ELF === 0 ? 'ELF saknas i träningen.' : `Bara ${d.bank.bySection.ELF} riktiga ELF-uppgifter.`} UHR får bara visa de engelska texterna en vecka efter provet. Skapa egna ELF-texter i AI-övningen.
+          </T>
+          <Button variant="secondary" title="Till AI-övningen" onPress={() => router.push('/traning')} />
+        </Card>
+      )}
       <ScoreCard e={d.estimate} target={d.profile.targetScore} />
       <AdmissionSummary e={d.estimate} programCode={d.profile.targetProgram} />
       {d.continueSession && (

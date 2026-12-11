@@ -270,7 +270,11 @@ export async function createSession(ctx: ServerContext, userId: string, input: C
       if (pool.length === 0) {
         throw new HttpError(
           400,
-          isAi ? 'Du har inga AI-uppgifter i valda delprov än. Skapa några först.' : 'Det finns inga frågor för valda delprov ännu',
+          isAi
+            ? 'Du har inga AI-uppgifter i valda delprov än. Skapa några först.'
+            : sections.every((s) => s === 'ELF')
+              ? 'Det finns inga ELF-uppgifter än – UHR får bara visa de engelska texterna en vecka efter provet. Skapa egna ELF-texter i AI-övningen.'
+              : 'Det finns inga frågor för valda delprov ännu',
         );
       }
       const history = await answerHistory(ctx, userId);

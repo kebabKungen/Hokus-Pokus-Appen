@@ -545,14 +545,14 @@ isOneToOne: false
                   ]
                 },"passages": {
                   Row: {
-                    "body": string,"created_at": string,"exam_id": string | null,"id": string,"provenance": Database["public"]['Enums']["provenance"],"rights_status": Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_note": string | null,"title": string | null
+                    "body": string,"created_at": string,"exam_id": string | null,"id": string,"owner_user_id": string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status": Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_note": string | null,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"exam_id"?: string | null,"id"?: string,"provenance": Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_note"?: string | null,"title"?: string | null
+                    "body": string,"created_at"?: string,"exam_id"?: string | null,"id"?: string,"owner_user_id"?: string | null,"provenance": Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section": Database["public"]['Enums']["section_code"],"source_note"?: string | null,"title"?: string | null
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"exam_id"?: string | null,"id"?: string,"provenance"?: Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section"?: Database["public"]['Enums']["section_code"],"source_note"?: string | null,"title"?: string | null
+                    "body"?: string,"created_at"?: string,"exam_id"?: string | null,"id"?: string,"owner_user_id"?: string | null,"provenance"?: Database["public"]['Enums']["provenance"],"rights_status"?: Database["public"]['Enums']["rights_status"],"section"?: Database["public"]['Enums']["section_code"],"source_note"?: string | null,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -560,6 +560,12 @@ isOneToOne: false
       columns: ["exam_id"]
 isOneToOne: false
       referencedRelation: "exams"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "passages_owner_user_id_fkey"
+      columns: ["owner_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]

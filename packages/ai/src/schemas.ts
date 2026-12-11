@@ -64,6 +64,14 @@ export const generatedBatchSchema = z.object({
 });
 export type GeneratedBatch = z.infer<typeof generatedBatchSchema>;
 
+/** En egen ELF-text med frågor. */
+export const generatedPassageSetSchema = z.object({
+  title: z.string().min(1).max(120),
+  body: z.string().min(400).max(5000),
+  questions: z.array(generatedQuestionSchema).min(1).max(5),
+});
+export type GeneratedPassageSet = z.infer<typeof generatedPassageSetSchema>;
+
 /** Blind lösning: AI:n löser uppgiften utan att se facit. */
 export const blindSolutionSchema = z.object({
   reasoning: z.string().max(2000),

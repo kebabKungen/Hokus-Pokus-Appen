@@ -367,16 +367,38 @@ describe('API', () => {
       difficulty: 'easy',
     });
     let batch = 0;
+    let passages = 0;
+    const elfBody = Array.from({ length: 300 }, (_, i) => (i % 50 === 49 ? 'bees.\n\nCity' : 'word')).join(' ');
+    const elfQ = (stem: string) => ({
+      stem,
+      statements: [],
+      options: ['one', 'two', 'three', 'four'].map((text, i) => ({ label: 'ABCD'[i], text })),
+      correctOptionLabel: 'A',
+      explanation: `Förklaring till ${stem}`,
+      difficulty: 'medium',
+    });
     const provider = (_provider: string, apiKey: string) => {
       seenKeys.push(apiKey);
       const mock = new MockProvider({
         'generate-questions': () => ({
           questions: [xyz(`AI-fråga ${++batch}a?`, 'B'), xyz(`AI-fråga ${batch}b?`, 'C'), xyz(`AI-fråga ${batch}c?`, 'D')],
         }),
+        // Första ELF-texten får fyra frågor (en underkänns), andra bara en godkänd och kastas.
+        'generate-passage': () => ({
+          title: `Rooftop Gardens ${++passages}`,
+          body: elfBody,
+          questions: passages === 1 ? [elfQ('ELF Q1?'), elfQ('ELF Q2?'), elfQ('ELF Q3?'), elfQ('ELF bad?')] : [elfQ('ELF X1?'), elfQ('ELF bad2?')],
+        }),
         // Den blinda lösningen håller med om allt utom c-frågan.
         'solve-question': (req: GenerateRequest<unknown>) => ({
           reasoning: '…',
-          answerLabel: /AI-fråga \d+a/.test(req.prompt) ? 'B' : /AI-fråga \d+b/.test(req.prompt) ? 'C' : 'A',
+          answerLabel: /ELF bad/.test(req.prompt)
+            ? 'C'
+            : /AI-fråga \d+a/.test(req.prompt)
+              ? 'B'
+              : /AI-fråga \d+b/.test(req.prompt)
+                ? 'C'
+                : 'A',
           ambiguous: false,
         }),
       });
@@ -451,6 +473,35 @@ describe('API', () => {
     expect((await call('POST', '/sessions', { mode: 'ai_practice', sections: ['XYZ'] }, otherToken)).status).toBe(400);
     expect((await call('POST', `/ai-questions/${q0.id}/report`, {}, otherToken)).status).toBe(404);
     expect((await call<AiKeyStatus>('GET', '/ai-key', undefined, otherToken)).body.configured).toBe(false);
+
+    // ELF: en egen text med frågor, bara för ägaren och bara i AI-övningen.
+    const elf = await call<GenerateAiQuestionsResult>('POST', '/ai-questions', { section: 'ELF' });
+    expect(elf.status).toBe(200);
+    expect(elf.body.created).toBe(3);
+    expect(elf.body.rejected).toBe(1);
+    expect(elf.body.bySection.ELF).toBe(3);
+    const elfRows = await db.query(
+      `select p.id, p.owner_user_id, p.provenance, count(q.id)::int as n from passages p join questions q on q.passage_id = p.id
+       where p.owner_user_id = $1 group by p.id`,
+      [userId],
+    );
+    expect(elfRows.rows).toHaveLength(1);
+    expect(elfRows.rows[0]).toMatchObject({ provenance: 'AI_GENERATED', n: 3 });
+    // För få godkända frågor: inget sparas.
+    const elf2 = await call<GenerateAiQuestionsResult>('POST', '/ai-questions', { section: 'ELF' });
+    expect(elf2.body.created).toBe(0);
+    expect(elf2.body.reasons).toContain('för få godkända frågor till texten');
+    expect((await db.query('select count(*)::int as n from passages where owner_user_id = $1', [userId])).rows[0].n).toBe(1);
+    const elfPractice = await call<SessionPayload>('POST', '/sessions', { mode: 'ai_practice', questionCount: 10, sections: ['ELF'] });
+    expect(elfPractice.status).toBe(200);
+    expect(elfPractice.body.questions).toHaveLength(3);
+    expect(elfPractice.body.passages).toHaveLength(1);
+    expect(elfPractice.body.passages[0]!.title).toBe('Rooftop Gardens 1');
+    await call('POST', `/sessions/${elfPractice.body.id}/abandon`);
+    // En AI-text måste ha en ägare.
+    await expect(db.query(`insert into passages (section, body, provenance) values ('ELF', 'x', 'AI_GENERATED')`)).rejects.toMatchObject({
+      code: '23514',
+    });
 
     // Rapportera fel: uppgiften tas bort ur övningen.
     expect((await call('POST', `/ai-questions/${q0.id}/report`, { reason: 'Fel facit' })).status).toBe(200);
@@ -648,5 +699,46 @@ describe('API', () => {
     expect((await api('DELETE', '/account')).status).toBe(200);
     const n = await db.query('select count(*)::int as n from profiles where id = $1', [userId]);
     expect(n.rows[0].n).toBe(0);
+  });
+});
+
+describe('testdata när riktiga frågor finns (ELF)', () => {
+  it('testfrågor försvinner ur träningen så fort banken har riktigt innehåll – även i ELF', async () => {
+    // Kontot i föregående block är raderat: logga in ett nytt.
+    const client = createClient(env.apiUrl, env.anonKey, { auth: { persistSession: false } });
+    const { data, error } = await client.auth.signUp({ email: `test-srv-elf${Date.now()}@example.com`, password: 'hemligt-lösenord-123' });
+    if (error) throw error;
+    token = data.session!.access_token;
+    const { rows } = await db.query(
+      `insert into questions (section, stem, provenance, rights_status) values ('ORD', 'riktig-testfråga', 'ORIGINAL', 'own') returning id`,
+    );
+    const qid = rows[0].id as string;
+    try {
+      const opts = await db.query(
+        `insert into question_options (question_id, label, text, position)
+         select $1, l, l || '-text', p from unnest(array['A','B','C','D','E']) with ordinality as t(l, p) returning id, label`,
+        [qid],
+      );
+      await db.query(`insert into answer_keys (question_id, question_version, correct_option_id, source) values ($1, 1, $2, 'author')`, [
+        qid,
+        opts.rows.find((o) => o.label === 'A')!.id,
+      ]);
+      const quick = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 10 });
+      expect(quick.status).toBe(200);
+      expect(quick.body.questions.map((q) => q.id)).toEqual([qid]);
+      await api('POST', `/sessions/${quick.body.id}/abandon`);
+      const elf = await api<{ error: string }>('POST', '/sessions', { mode: 'quick', questionCount: 5, sections: ['ELF'] });
+      expect(elf.status).toBe(400);
+      expect(elf.body.error).toMatch(/ELF/);
+      const dash = await api<{ bank: { testDataOnly: boolean; scarceSections: string[] } }>('GET', '/dashboard');
+      expect(dash.body.bank.testDataOnly).toBe(false);
+      expect(dash.body.bank.scarceSections).toContain('ELF');
+    } finally {
+      await db.query('delete from questions where id = $1', [qid]);
+    }
+    // Utan riktigt innehåll används testdata som förut.
+    const back = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 5, sections: ['ELF'] });
+    expect(back.status).toBe(200);
+    expect(back.body.questions.every((q) => q.provenance === 'TEST')).toBe(true);
   });
 });

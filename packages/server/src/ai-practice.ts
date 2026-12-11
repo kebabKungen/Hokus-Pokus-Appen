@@ -3,6 +3,7 @@ import {
   AI_KEY_PATTERNS,
   AIClient,
   AIError,
+  ELF_MIN_QUESTIONS,
   pickDefaultModel,
   QuestionGenerationService,
   type AiGeneratableSection,
@@ -280,6 +281,57 @@ export function aiErrorToHttp(err: unknown, fallback = 'AI:n kunde inte svara ju
   throw err;
 }
 
+type AcceptedQuestion = Awaited<ReturnType<QuestionGenerationService['generate']>>['accepted'][number];
+
+/** Sparar en godkänd AI-uppgift med alternativ och facit. Returnerar false (och städar) vid fel. */
+async function saveAiQuestion(
+  ctx: ServerContext,
+  userId: string,
+  section: AiGeneratableSection,
+  q: AcceptedQuestion,
+  passageId: string | null,
+): Promise<boolean> {
+  const { data: row, error } = await ctx.db
+    .from('questions')
+    .insert({
+      section,
+      stem: q.stem,
+      statements: q.statements.length ? q.statements : null,
+      passage_id: passageId,
+      difficulty: q.difficulty,
+      provenance: 'AI_GENERATED',
+      rights_status: 'own',
+      owner_user_id: userId,
+      source_note: 'AI-genererad uppgift (din egen AI-nyckel)',
+    })
+    .select('id')
+    .single();
+  if (error || !row) return false;
+  const { data: opts, error: oErr } = await ctx.db
+    .from('question_options')
+    .insert(q.options.map((o, i) => ({ question_id: row.id, label: o.label, text: o.text, position: i })))
+    .select('id, label');
+  const correct = opts?.find((o) => o.label === q.correctOptionLabel);
+  if (oErr || !correct) {
+    await ctx.db.from('questions').delete().eq('id', row.id);
+    return false;
+  }
+  const { error: kErr } = await ctx.db.from('answer_keys').insert({
+    question_id: row.id,
+    question_version: 1,
+    correct_option_id: correct.id,
+    source: 'ai_generated',
+    notes: q.explanation,
+  });
+  if (kErr) {
+    await ctx.db.from('questions').delete().eq('id', row.id);
+    return false;
+  }
+  return true;
+}
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').slice(0, 120).toLowerCase();
+
 export async function generateAiQuestions(
   ctx: ServerContext,
   userId: string,
@@ -289,6 +341,8 @@ export async function generateAiQuestions(
   if (!ai) throw new HttpError(400, 'Lägg in din egen AI-nyckel under Inställningar först');
   const instructions = await getAiInstructions(ctx, userId);
   const release = checkGenerationRate(userId, ctx.now().getTime());
+  const service = new QuestionGenerationService(ai);
+  if (input.section === 'ELF') return generateAiPassage(ctx, userId, input, service, instructions, release);
 
   // Undvik dubbletter: skicka början på användarens senaste uppgifter i delprovet.
   const { data: existing } = await ctx.db
@@ -302,11 +356,7 @@ export async function generateAiQuestions(
 
   let result;
   try {
-    result = await new QuestionGenerationService(ai).generate(
-      { section: input.section, count: input.count, difficulty: input.difficulty ?? null, avoid },
-      userId,
-      instructions,
-    );
+    result = await service.generate({ section: input.section, count: input.count, difficulty: input.difficulty ?? null, avoid }, userId, instructions);
   } catch (err) {
     release();
     aiErrorToHttp(err, 'AI:n kunde inte skapa uppgifter just nu. Försök igen.');
@@ -316,58 +366,89 @@ export async function generateAiQuestions(
   let created = 0;
   let saveFailures = 0;
   for (const q of result.accepted) {
-    const norm = q.stem.replace(/\s+/g, ' ').slice(0, 120).toLowerCase();
-    if (seen.has(norm)) continue;
-    seen.add(norm);
-    const { data: row, error } = await ctx.db
-      .from('questions')
-      .insert({
-        section: input.section,
-        stem: q.stem,
-        statements: q.statements.length ? q.statements : null,
-        difficulty: q.difficulty,
-        provenance: 'AI_GENERATED',
-        rights_status: 'own',
-        owner_user_id: userId,
-        source_note: 'AI-genererad uppgift (din egen AI-nyckel)',
-      })
-      .select('id')
-      .single();
-    if (error || !row) {
-      saveFailures++;
-      continue;
-    }
-    const { data: opts, error: oErr } = await ctx.db
-      .from('question_options')
-      .insert(q.options.map((o, i) => ({ question_id: row.id, label: o.label, text: o.text, position: i })))
-      .select('id, label');
-    const correct = opts?.find((o) => o.label === q.correctOptionLabel);
-    if (oErr || !correct) {
-      await ctx.db.from('questions').delete().eq('id', row.id);
-      saveFailures++;
-      continue;
-    }
-    const { error: kErr } = await ctx.db.from('answer_keys').insert({
-      question_id: row.id,
-      question_version: 1,
-      correct_option_id: correct.id,
-      source: 'ai_generated',
-      notes: q.explanation,
-    });
-    if (kErr) {
-      await ctx.db.from('questions').delete().eq('id', row.id);
-      saveFailures++;
-      continue;
-    }
-    created++;
+    const key = norm(q.stem);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (await saveAiQuestion(ctx, userId, input.section, q, null)) created++;
+    else saveFailures++;
   }
+  return finishGeneration(ctx, userId, created, saveFailures, result.rejected);
+}
+
+/** ELF: en egen engelsk text med 3–4 frågor. Texten sparas bara om minst två frågor kunde sparas. */
+async function generateAiPassage(
+  ctx: ServerContext,
+  userId: string,
+  input: z.infer<typeof generateAiQuestionsSchema>,
+  service: QuestionGenerationService,
+  instructions: string | null,
+  release: () => void,
+): Promise<GenerateAiQuestionsResult> {
+  // Undvik samma ämnen: titlar och början på användarens senaste texter.
+  const { data: existing } = await ctx.db
+    .from('passages')
+    .select('title, body')
+    .eq('owner_user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  const avoid = (existing ?? []).map((p) => `${p.title ?? ''}: ${p.body.replace(/\s+/g, ' ').slice(0, 80)}`);
+
+  let result;
+  try {
+    result = await service.generatePassage({ questions: 4, difficulty: input.difficulty ?? null, avoid }, userId, instructions);
+  } catch (err) {
+    release();
+    aiErrorToHttp(err, 'AI:n kunde inte skapa en text just nu. Försök igen.');
+  }
+  if (!result.passage) return finishGeneration(ctx, userId, 0, 0, result.rejected);
+  if ((existing ?? []).some((p) => norm(p.title ?? '') === norm(result.passage!.title))) {
+    return finishGeneration(ctx, userId, 0, 0, [{ reason: 'samma text finns redan' }]);
+  }
+
+  const { data: passage, error } = await ctx.db
+    .from('passages')
+    .insert({
+      section: 'ELF',
+      title: result.passage.title,
+      body: result.passage.body,
+      provenance: 'AI_GENERATED',
+      rights_status: 'own',
+      owner_user_id: userId,
+      source_note: 'AI-genererad text (din egen AI-nyckel)',
+    })
+    .select('id')
+    .single();
+  if (error || !passage) throw new HttpError(500, 'Kunde inte spara texten. Försök igen.');
+  let created = 0;
+  let saveFailures = 0;
+  for (const q of result.accepted) {
+    if (await saveAiQuestion(ctx, userId, 'ELF', q, passage.id)) created++;
+    else saveFailures++;
+  }
+  if (created < ELF_MIN_QUESTIONS) {
+    // En text med för få frågor är inte värd att öva på: ta bort allt.
+    await ctx.db.from('questions').delete().eq('passage_id', passage.id).eq('owner_user_id', userId);
+    await ctx.db.from('passages').delete().eq('id', passage.id);
+    if (saveFailures > 0) throw new HttpError(500, 'Kunde inte spara texten. Försök igen.');
+    return finishGeneration(ctx, userId, 0, 0, result.rejected);
+  }
+  return finishGeneration(ctx, userId, created, saveFailures, result.rejected);
+}
+
+async function finishGeneration(
+  ctx: ServerContext,
+  userId: string,
+  created: number,
+  saveFailures: number,
+  rejected: { reason: string }[],
+): Promise<GenerateAiQuestionsResult> {
   // Sparades inget alls trots godkända uppgifter är det ett serverfel, inte ett AI-fel.
   if (created === 0 && saveFailures > 0) throw new HttpError(500, 'Kunde inte spara uppgifterna. Försök igen.');
-  const reasons = result.rejected.map((r) => r.reason);
+  const reasons = rejected.map((r) => r.reason);
   if (saveFailures > 0) reasons.push('kunde inte sparas');
   return {
     created,
-    rejected: result.rejected.length + saveFailures,
+    rejected: rejected.length + saveFailures,
     reasons: [...new Set(reasons)],
     bySection: await countBySection(ctx, userId),
   };

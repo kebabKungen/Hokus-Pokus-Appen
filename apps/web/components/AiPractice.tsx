@@ -225,7 +225,9 @@ export function AiPracticeCard() {
       setOverview((o) => (o ? { ...o, bySection: r.bySection, total: Object.values(r.bySection).reduce((a, b) => a + b, 0) } : o));
       setMsg(
         r.created > 0
-          ? `${r.created} nya uppgifter skapade${r.rejected ? ` (${r.rejected} förkastades av kontrollen)` : ''}.`
+          ? section === 'ELF'
+            ? `En ny ELF-text med ${r.created} frågor skapad${r.rejected ? ` (${r.rejected} frågor förkastades av kontrollen)` : ''}.`
+            : `${r.created} nya uppgifter skapade${r.rejected ? ` (${r.rejected} förkastades av kontrollen)` : ''}.`
           : `Inga uppgifter klarade kontrollen${r.reasons.length ? ` (${r.reasons.join(', ')})` : ''}. Försök igen.`,
       );
     } catch (e) {
@@ -236,7 +238,7 @@ export function AiPracticeCard() {
   }
   const have = overview.bySection[section] ?? 0;
   return (
-    <div className="card stack">
+    <div className="card stack" id="ai-ovning">
       <div className="row">
         <span style={{ fontSize: 28 }}>🤖</span>
         <div className="spacer">
@@ -256,7 +258,11 @@ export function AiPracticeCard() {
         <p className="small muted">Lägg in din egen AI-nyckel under <a href="/installningar">Inställningar</a> för att skapa uppgifter.</p>
       ) : (
         <button className="btn secondary" disabled={busy} onClick={generate}>
-          {busy ? 'Skapar och kontrollerar uppgifter… (kan ta en minut)' : `Skapa 5 nya ${SECTIONS[section].label}-uppgifter`}
+          {busy
+            ? 'Skapar och kontrollerar uppgifter… (kan ta en minut)'
+            : section === 'ELF'
+              ? 'Skapa en ny ELF-text med frågor'
+              : `Skapa 5 nya ${SECTIONS[section].label}-uppgifter`}
         </button>
       )}
       <button className="btn" disabled={starting || have === 0} onClick={() => start({ mode: 'ai_practice', sections: [section], questionCount: Math.min(10, have) || 1 })}>

@@ -11,13 +11,27 @@ export async function visibleRights(ctx: ServerContext): Promise<Rights[]> {
 }
 
 /**
- * Om TEST-data ska ingå i träningen. "auto": bara när inget riktigt innehåll
- * finns i delprovet, så att testdata försvinner när riktiga prov importerats.
+ * Om TEST-data ska ingå i träningen. "auto": bara när banken saknar riktigt
+ * innehåll helt (ny installation), så att testdata försvinner när riktiga prov
+ * importerats – även i delprov som saknar riktiga frågor, som ELF.
  */
 async function testPolicy(ctx: ServerContext): Promise<'auto' | 'always' | 'never'> {
   const { data } = await ctx.db.from('app_config').select('value').eq('key', 'include_test_content').maybeSingle();
   const v = data?.value;
   return v === true || v === 'always' ? 'always' : v === false || v === 'never' ? 'never' : 'auto';
+}
+
+/** Finns det någon riktig (inte TEST, inte AI) aktiv fråga i banken? */
+async function hasRealContent(ctx: ServerContext, rights: Rights[]): Promise<boolean> {
+  const { count, error } = await ctx.db
+    .from('questions')
+    .select('id', { count: 'exact', head: true })
+    .neq('provenance', 'TEST')
+    .is('owner_user_id', null)
+    .eq('is_active', true)
+    .in('rights_status', rights);
+  if (error) throw new HttpError(500, 'Kunde inte läsa frågebanken');
+  return (count ?? 0) > 0;
 }
 
 export async function loadPool(ctx: ServerContext, sections?: SectionCode[]): Promise<PoolItem[]> {
@@ -35,9 +49,9 @@ export async function loadPool(ctx: ServerContext, sections?: SectionCode[]): Pr
     return q;
   });
   const policy = await testPolicy(ctx);
-  const realSections = new Set(rows.filter((r) => r.provenance !== 'TEST').map((r) => r.section));
+  const includeTest = policy === 'always' || (policy === 'auto' && !(await hasRealContent(ctx, rights)));
   return rows
-    .filter((r) => policy === 'always' || r.provenance !== 'TEST' || (policy === 'auto' && !realSections.has(r.section)))
+    .filter((r) => includeTest || r.provenance !== 'TEST')
     .map((r) => ({
       id: r.id,
       section: r.section as SectionCode,
@@ -53,7 +67,7 @@ export async function loadOwnAiPool(ctx: ServerContext, userId: string, sections
   const rows = await fetchAll((from, to) => {
     let q = ctx.db
       .from('questions')
-      .select('id, section, difficulty')
+      .select('id, section, difficulty, passage_id')
       .eq('owner_user_id', userId)
       .eq('provenance', 'AI_GENERATED')
       .eq('is_active', true)
@@ -62,7 +76,12 @@ export async function loadOwnAiPool(ctx: ServerContext, userId: string, sections
     if (sections?.length) q = q.in('section', sections);
     return q;
   });
-  return rows.map((r) => ({ id: r.id, section: r.section as SectionCode, difficulty: r.difficulty as PoolItem['difficulty'] }));
+  return rows.map((r) => ({
+    id: r.id,
+    section: r.section as SectionCode,
+    passageId: r.passage_id,
+    difficulty: r.difficulty as PoolItem['difficulty'],
+  }));
 }
 
 /**
@@ -199,6 +218,9 @@ export async function loadAnswerKeys(
   return out;
 }
 
+/** Färre riktiga frågor än så i ett delprov och appen föreslår AI-övning (de upprepas snabbt). */
+export const SCARCE_SECTION_LIMIT = 40;
+
 export async function bankOverview(ctx: ServerContext) {
   const pool = await loadPool(ctx);
   const bySection = { ORD: 0, LAS: 0, MEK: 0, ELF: 0, XYZ: 0, KVA: 0, NOG: 0, DTK: 0 } as Record<SectionCode, number>;
@@ -209,7 +231,10 @@ export async function bankOverview(ctx: ServerContext) {
     .neq('provenance', 'TEST')
     .is('owner_user_id', null)
     .eq('is_active', true);
-  return { total: pool.length, bySection, testDataOnly: (count ?? 0) === 0 };
+  const testDataOnly = (count ?? 0) === 0;
+  // Delprov med få riktiga frågor (t.ex. ELF, som UHR bara får visa en vecka efter provet).
+  const scarceSections = testDataOnly ? [] : (Object.keys(bySection) as SectionCode[]).filter((s) => bySection[s] < SCARCE_SECTION_LIMIT);
+  return { total: pool.length, bySection, testDataOnly, scarceSections };
 }
 
 const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/webp'> = {

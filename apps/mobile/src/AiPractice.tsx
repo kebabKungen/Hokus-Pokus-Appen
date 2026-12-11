@@ -220,7 +220,9 @@ export function AiPracticeCard() {
       setOverview((o) => (o ? { ...o, bySection: r.bySection, total: Object.values(r.bySection).reduce((a, b) => a + b, 0) } : o));
       setMsg(
         r.created > 0
-          ? `${r.created} nya uppgifter skapade${r.rejected ? ` (${r.rejected} förkastades av kontrollen)` : ''}.`
+          ? section === 'ELF'
+            ? `En ny ELF-text med ${r.created} frågor skapad${r.rejected ? ` (${r.rejected} frågor förkastades av kontrollen)` : ''}.`
+            : `${r.created} nya uppgifter skapade${r.rejected ? ` (${r.rejected} förkastades av kontrollen)` : ''}.`
           : `Inga uppgifter klarade kontrollen${r.reasons.length ? ` (${r.reasons.join(', ')})` : ''}. Försök igen.`,
       );
     } catch (e) {
@@ -245,7 +247,7 @@ export function AiPracticeCard() {
           <Button variant="ghost" title="Till inställningar" onPress={() => router.push('/installningar')} />
         </>
       ) : (
-        <Button variant="secondary" title={busy ? 'Skapar och kontrollerar… (kan ta en minut)' : `Skapa 5 nya ${SECTIONS[section].label}-uppgifter`} loading={busy} onPress={generate} />
+        <Button variant="secondary" title={busy ? 'Skapar och kontrollerar… (kan ta en minut)' : section === 'ELF' ? 'Skapa en ny ELF-text med frågor' : `Skapa 5 nya ${SECTIONS[section].label}-uppgifter`} loading={busy} onPress={generate} />
       )}
       <Button
         title={`Öva på mina ${SECTIONS[section].label}-uppgifter (${have})`}

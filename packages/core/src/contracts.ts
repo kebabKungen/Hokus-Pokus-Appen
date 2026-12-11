@@ -63,7 +63,7 @@ export interface DashboardData {
   week: { days: DayActivity[]; answers: number; correct: number; timeSec: number; xp: number };
   continueSession: { id: string; mode: SessionMode; answered: number; total: number; startedAt: string } | null;
   dailyChallenge: { available: boolean; completed: boolean; correct: number | null; total: number };
-  bank: { total: number; bySection: Record<SectionCode, number>; testDataOnly: boolean };
+  bank: { total: number; bySection: Record<SectionCode, number>; testDataOnly: boolean; scarceSections: SectionCode[] };
   /** Hälsningar och tävlingshändelser från vänner (senaste dygnen). */
   friendsActivity: FriendActivity[];
 }
@@ -236,7 +236,7 @@ export interface ReflectionTurn {
   content: string;
 }
 
-export type AiSection = 'ORD' | 'MEK' | 'XYZ' | 'KVA' | 'NOG';
+export type AiSection = 'ORD' | 'MEK' | 'ELF' | 'XYZ' | 'KVA' | 'NOG';
 
 export interface AiQuestionOverview {
   sections: AiSection[];
