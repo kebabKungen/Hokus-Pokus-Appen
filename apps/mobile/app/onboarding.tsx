@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { formatHp } from '@hpq/types';
+import { findProgram, formatHp, programTarget } from '@hpq/types';
+import { ProgramPicker } from '@/Admission';
 import { Bar, Button, Card, Choice, Mascot, Row, Screen, T, styles } from '@/components';
 import { getApi } from '@/client';
 import { useColors } from '@/theme';
@@ -19,6 +20,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [username, setUsername] = useState('');
   const [target, setTarget] = useState(1.5);
+  const [program, setProgram] = useState<string | null>(null);
   const [goal, setGoal] = useState(10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,7 @@ export default function Onboarding() {
       await getApi().updateProfile({
         ...(username ? { username } : {}),
         targetScore: target,
+        ...(program ? { targetProgram: program } : {}),
         dailyGoalQuestions: goal,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Stockholm',
         onboardingCompleted: true,
@@ -62,10 +65,38 @@ export default function Onboarding() {
         />
       )}
       {step === 1 && (
-        <View style={styles.grid}>
-          {TARGETS.map((t) => (
-            <Choice key={t} label={formatHp(t)} selected={target === t} onPress={() => setTarget(t)} style={{ width: '18%' }} />
-          ))}
+        <View style={{ gap: 8 }}>
+          <T bold>Välj ett program – så sätter vi målet åt dig</T>
+          <ProgramPicker
+            value={program}
+            onChange={(code) => {
+              setProgram(code);
+              const p = findProgram(code);
+              if (p) setTarget(programTarget(p));
+            }}
+          />
+          {program && (
+            <T size="sm">
+              Ditt mål: {formatHp(target)} (gränsen {formatHp(findProgram(program)!.hpCutoff)} + 0,20 i marginal).
+            </T>
+          )}
+          <T size="sm" muted>
+            Eller välj målet själv:
+          </T>
+          <View style={styles.grid}>
+            {TARGETS.map((t) => (
+              <Choice
+                key={t}
+                label={formatHp(t)}
+                selected={target === t}
+                onPress={() => {
+                  setTarget(t);
+                  setProgram(null);
+                }}
+                style={{ width: '18%' }}
+              />
+            ))}
+          </View>
         </View>
       )}
       {step === 2 && (

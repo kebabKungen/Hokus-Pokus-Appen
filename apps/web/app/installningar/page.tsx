@@ -1,9 +1,11 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { ProfileUpdate } from '@hpq/types';
+import Link from 'next/link';
+import { findProgram, programTarget, type ProfileUpdate } from '@hpq/types';
 import { AiInstructionsCard, AiKeyCard } from '@/components/AiPractice';
 import { AppearanceCard } from '@/components/AppearanceCard';
+import { ProgramSelect } from '@/components/Admission';
 import { AppShell } from '@/components/AppShell';
 import { ErrorBox, Loading, TopBar } from '@/components/ui';
 import { getApi } from '@/lib/api';
@@ -24,6 +26,7 @@ function Settings() {
         username: p.username,
         displayName: p.displayName ?? '',
         targetScore: p.targetScore,
+        targetProgram: p.targetProgram,
         examDate: p.examDate,
         dailyGoalQuestions: p.dailyGoalQuestions,
         timezone: p.timezone,
@@ -89,6 +92,19 @@ function Settings() {
       <form className="card stack" onSubmit={save}>
         <label className="field">Användarnamn<input className="input" value={form.username ?? ''} onChange={(e) => set('username', e.target.value)} /></label>
         <label className="field">Visningsnamn<input className="input" value={form.displayName ?? ''} onChange={(e) => set('displayName', e.target.value)} /></label>
+        <label className="field">
+          Program du siktar på
+          <ProgramSelect
+            value={form.targetProgram ?? null}
+            onChange={(c) => {
+              const program = findProgram(c);
+              setForm((f) => ({ ...f, targetProgram: c, ...(program ? { targetScore: programTarget(program) } : {}) }));
+            }}
+          />
+          <span className="xs muted">
+            Målet sätts till programmets antagningsgräns + 0,20. <Link href="/antagning">Var kan jag komma in?</Link>
+          </span>
+        </label>
         <label className="field">
           Målpoäng
           <select className="input" value={form.targetScore} onChange={(e) => set('targetScore', Number(e.target.value))}>

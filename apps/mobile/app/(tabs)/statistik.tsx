@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
-import { SECTIONS, formatDuration, formatHp, formatPercent } from '@hpq/types';
+import { SECTIONS, findProgram, formatDuration, formatHp, formatPercent } from '@hpq/types';
 import { Bar, Button, Card, ErrorView, Loading, Row, Screen, SectionPill, T } from '@/components';
 import { getApi } from '@/client';
+import { AdmissionSummary } from '@/Admission';
 import { ScoreCard } from '@/ScoreCard';
 import { PopulationCard } from '@/NormalCurve';
 import { useColors } from '@/theme';
@@ -41,8 +42,9 @@ export default function Stats() {
     <Screen>
       <T size="xxl" bold>Statistik</T>
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <AdmissionSummary e={s.estimate} programCode={profile.targetProgram} />
       <Button variant="secondary" title="🔍 Analys" onPress={() => router.push('/analys')} />
-      <PopulationCard population={s.population} />
+      <PopulationCard population={s.population} program={findProgram(profile.targetProgram)} target={profile.targetScore} />
       <Card>
         <T bold>HP-estimat över tid</T>
         <Chart points={s.history} target={profile.targetScore} />

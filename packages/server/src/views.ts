@@ -1,6 +1,8 @@
 import {
   SECTION_CODES,
+  findProgram,
   profileUpdateSchema,
+  programTarget,
   type Profile,
   type ProfileUpdate,
   type SectionCode,
@@ -48,6 +50,7 @@ function mapProfile(p: Tables<'profiles'>, owned: string[]): Profile {
     displayName: p.display_name,
     avatarPath: p.avatar_path,
     targetScore: Number(p.target_score),
+    targetProgram: p.target_program,
     examDate: p.exam_date,
     dailyGoalQuestions: p.daily_goal_questions,
     timezone: p.timezone,
@@ -84,6 +87,12 @@ export async function updateProfile(ctx: ServerContext, userId: string, input: P
   if (u.username !== undefined) patch.username = u.username;
   if (u.displayName !== undefined) patch.display_name = u.displayName;
   if (u.targetScore !== undefined) patch.target_score = u.targetScore;
+  if (u.targetProgram !== undefined) {
+    patch.target_program = u.targetProgram;
+    // Utan eget mål blir målet programmets gräns + marginal.
+    const program = findProgram(u.targetProgram);
+    if (program && u.targetScore === undefined) patch.target_score = programTarget(program);
+  }
   if (u.examDate !== undefined) patch.exam_date = u.examDate;
   if (u.dailyGoalQuestions !== undefined) patch.daily_goal_questions = u.dailyGoalQuestions;
   if (u.timezone !== undefined) patch.timezone = u.timezone;

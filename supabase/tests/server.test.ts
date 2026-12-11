@@ -96,6 +96,28 @@ describe('API', () => {
     expect((await api('PATCH', '/profile', { targetScore: 1.53 })).status).toBe(400);
   });
 
+  it('programval sätter målet till gränsen + 0,20 (issue #13)', async () => {
+    type P = { targetScore: number; targetProgram: string | null };
+    let r = await api<P>('PATCH', '/profile', { targetProgram: 'SU-29154' });
+    expect(r.status).toBe(200);
+    expect(r.body.targetProgram).toBe('SU-29154');
+    expect(r.body.targetScore).toBe(1.6);
+    r = await api<P>('PATCH', '/profile', { targetProgram: 'LU-80510' });
+    expect(r.body.targetScore).toBe(2);
+    // Eget mål vinner över programmets.
+    r = await api<P>('PATCH', '/profile', { targetProgram: 'UU-P2800', targetScore: 1.85 });
+    expect(r.body.targetScore).toBe(1.85);
+    expect((await api('PATCH', '/profile', { targetProgram: 'XX-12345' })).status).toBe(400);
+    // Utan program ligger målet kvar.
+    r = await api<P>('PATCH', '/profile', { targetProgram: null });
+    expect(r.body.targetProgram).toBeNull();
+    expect(r.body.targetScore).toBe(1.85);
+    r = await api<P>('PATCH', '/profile', { targetScore: 1.5 });
+    expect(r.body.targetScore).toBe(1.5);
+    // Databasen tillåter bara koder i rätt format.
+    await expect(db.query(`update profiles set target_program = 'nonsens' where id = $1`, [userId])).rejects.toMatchObject({ code: '23514' });
+  });
+
   let session: SessionPayload;
   it('skapar snabbträning utan facit', async () => {
     const r = await api<SessionPayload>('POST', '/sessions', { mode: 'quick', questionCount: 8, sections: ['XYZ', 'ORD'] });

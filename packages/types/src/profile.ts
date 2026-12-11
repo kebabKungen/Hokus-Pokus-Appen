@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ADMISSION_PROGRAM_CODES } from './admission';
 
 export const PRIVACY_LEVELS = ['private', 'friends', 'public'] as const;
 export type PrivacyLevel = (typeof PRIVACY_LEVELS)[number];
@@ -35,6 +36,12 @@ export const profileUpdateSchema = z.object({
   username: usernameSchema.optional(),
   displayName: z.string().max(40).optional(),
   targetScore: targetScoreSchema.optional(),
+  /** Valt program (issue #13). Sätter målet till gränsen + 0,20 om inget mål skickas med. */
+  targetProgram: z
+    .string()
+    .refine((c) => ADMISSION_PROGRAM_CODES.includes(c), 'Okänt program')
+    .nullable()
+    .optional(),
   examDate: z.string().date().nullable().optional(),
   dailyGoalQuestions: z.number().int().min(5).max(100).optional(),
   timezone: z.string().min(1).max(64).optional(),
@@ -54,6 +61,8 @@ export interface Profile {
   displayName: string | null;
   avatarPath: string | null;
   targetScore: number;
+  /** Valt program (anmälningskod), se ADMISSION_PROGRAMS. */
+  targetProgram: string | null;
   examDate: string | null;
   dailyGoalQuestions: number;
   timezone: string;

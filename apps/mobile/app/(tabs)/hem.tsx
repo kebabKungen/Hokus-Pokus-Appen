@@ -7,6 +7,7 @@ import { SECTIONS, SESSION_MODE_LABELS } from '@hpq/types';
 import { spacing } from '@hpq/ui';
 import { Bar, Button, Card, ErrorView, Loading, Mascot, Pill, Row, T } from '@/components';
 import { getApi } from '@/client';
+import { AdmissionSummary } from '@/Admission';
 import { ScoreCard } from '@/ScoreCard';
 import { useStartSession } from '@/start';
 import { useColors } from '@/theme';
@@ -50,6 +51,7 @@ export default function Home() {
         </Card>
       )}
       <ScoreCard e={d.estimate} target={d.profile.targetScore} />
+      <AdmissionSummary e={d.estimate} programCode={d.profile.targetProgram} />
       {d.continueSession && (
         <Card>
           <T bold>Fortsätt {SESSION_MODE_LABELS[d.continueSession.mode].toLowerCase()}</T>

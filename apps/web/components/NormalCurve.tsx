@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import type { PopulationPart, PopulationStats } from '@hpq/core';
-import { normalDensity, POPULATION_ZONE_LABELS, populationZone, type PopulationZone } from '@hpq/scoring';
+import { normalDensity, percentileBelow, POPULATION_ZONE_LABELS, populationZone, type PopulationZone } from '@hpq/scoring';
+import type { AdmissionProgram } from '@hpq/types';
 
 const ZONE_COLOR: Record<PopulationZone, string> = {
   low: 'var(--c-danger)',
@@ -13,7 +14,13 @@ const ZONE_COLOR: Record<PopulationZone, string> = {
 const fmt = (v: number) => v.toFixed(2).replace('.', ',');
 
 /** Fördelningen bland provdeltagarna (staplar = riktiga andelar, kurva = normalfördelning) med estimatet inritat. */
-function Curve({ p, label }: { p: PopulationPart; label: string }) {
+/** Mål och programgräns (issue #13) som ritas in i kurvan. */
+interface Goal {
+  target: number;
+  program: AdmissionProgram | null;
+}
+
+function Curve({ p, label, goal }: { p: PopulationPart; label: string; goal?: Goal }) {
   const W = 600;
   const H = 220;
   const pad = { l: 8, r: 8, t: 16, b: 26 };
@@ -60,6 +67,23 @@ function Curve({ p, label }: { p: PopulationPart; label: string }) {
             <circle cx={x(est)} cy={y(curveAt(est))} r={6} fill={ZONE_COLOR[zone!]} stroke="var(--c-surface)" strokeWidth={2} />
           </g>
         )}
+        {goal && (
+          <g data-testid="curve-goal">
+            <rect x={x(goal.target)} y={pad.t} width={Math.max(0, x(2) - x(goal.target))} height={y(0) - pad.t} fill="var(--c-success)" opacity={0.1} />
+            {goal.program && (
+              <>
+                <line x1={x(goal.program.hpCutoff)} x2={x(goal.program.hpCutoff)} y1={pad.t} y2={y(0)} stroke="var(--c-xp)" strokeDasharray="3 3" strokeWidth={2} />
+                <text x={x(goal.program.hpCutoff) - 4} y={pad.t + 26} fontSize={11} fill="var(--c-text-muted)" textAnchor="end">
+                  gräns {fmt(goal.program.hpCutoff)}
+                </text>
+              </>
+            )}
+            <line x1={x(goal.target)} x2={x(goal.target)} y1={pad.t} y2={y(0)} stroke="var(--c-success)" strokeWidth={2} />
+            <text x={x(goal.target) + 4} y={pad.t + 12} fontSize={11} fill="var(--c-success)" textAnchor={goal.target > 1.8 ? 'end' : 'start'} fontWeight={700}>
+              mål {fmt(goal.target)}
+            </text>
+          </g>
+        )}
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--c-chart-grid)" />
         {[0, 0.5, 1, 1.5, 2].map((v) => (
           <text key={v} x={x(v)} y={H - 6} fontSize={11} fill="var(--c-text-muted)" textAnchor={v === 0 ? 'start' : v === 2 ? 'end' : 'middle'}>
@@ -76,11 +100,35 @@ function Curve({ p, label }: { p: PopulationPart; label: string }) {
       ) : (
         <p className="small muted">Ditt läge visas när du har ett estimat. Snittet bland provdeltagarna är {fmt(p.mean)}.</p>
       )}
+      {goal && (
+        <p className="small">
+          🎯 Målet <b>{fmt(goal.target)}</b>
+          {goal.program ? <> ({goal.program.name}, {goal.program.university}: gräns {fmt(goal.program.hpCutoff)} + marginal)</> : null} motsvarar
+          att vara bättre än ca <b>{Math.round(percentileBelow(p.bins, goal.target))} %</b> av provdeltagarna på den här delen
+          {est !== null ? (
+            <>
+              {' '}– du ligger{' '}
+              <b style={{ color: est >= goal.target ? 'var(--c-success)' : undefined }}>
+                {est >= goal.target ? `${fmt(est - goal.target)} över` : `${fmt(goal.target - est)} under`}
+              </b>
+            </>
+          ) : null}
+          .
+        </p>
+      )}
     </div>
   );
 }
 
-export function PopulationCard({ population }: { population: PopulationStats | null }) {
+export function PopulationCard({
+  population,
+  target,
+  program = null,
+}: {
+  population: PopulationStats | null;
+  target?: number;
+  program?: AdmissionProgram | null;
+}) {
   const parts = (['verbal', 'quant'] as const).filter((k) => population?.[k]);
   const [tab, setTab] = useState<'verbal' | 'quant'>('verbal');
   if (!population || !parts.length) return null;
@@ -105,7 +153,7 @@ export function PopulationCard({ population }: { population: PopulationStats | n
           ))}
         </div>
       </div>
-      <Curve p={p} label={label} />
+      <Curve p={p} label={label} goal={target === undefined ? undefined : { target, program }} />
       <div className="row wrap" style={{ gap: 10 }} aria-hidden>
         {(Object.keys(ZONE_COLOR) as PopulationZone[]).map((z) => (
           <span key={z} className="xs muted row" style={{ gap: 4 }}>
@@ -117,7 +165,7 @@ export function PopulationCard({ population }: { population: PopulationStats | n
       <p className="xs muted">
         Staplarna är de riktiga andelarna per normerad poäng och kurvan en normalfördelning med samma snitt och spridning, från UHR:s
         normeringstabeller för {p.exams} prov ({p.testTakers.toLocaleString('sv-SE')} provdeltagare). UHR redovisar fördelningen per provdel,
-        inte för totalpoängen.
+        inte för totalpoängen.{target !== undefined ? ' HP-resultatet är snittet av delarna, så målet gäller ungefär per del.' : ''}
       </p>
     </div>
   );

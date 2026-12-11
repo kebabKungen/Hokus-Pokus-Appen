@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
-import { formatHp } from '@hpq/types';
+import { findProgram, formatHp, programTarget } from '@hpq/types';
+import { ProgramPicker } from '@/Admission';
 import { Button, Card, Choice, ErrorView, Loading, Screen, T, styles } from '@/components';
 import { API_URL, getApi, supabase } from '@/client';
 import { AiInstructionsCard, AiKeyCard } from '@/AiPractice';
@@ -19,6 +20,7 @@ export default function Settings() {
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [target, setTarget] = useState(1.5);
+  const [program, setProgram] = useState<string | null>(null);
   const [goal, setGoal] = useState(10);
   const [showGlobal, setShowGlobal] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -27,6 +29,7 @@ export default function Settings() {
       setUsername(p.username);
       setDisplayName(p.displayName ?? '');
       setTarget(p.targetScore);
+      setProgram(p.targetProgram);
       setGoal(p.dailyGoalQuestions);
       setShowGlobal(!p.hideFromGlobal);
     }
@@ -37,7 +40,7 @@ export default function Settings() {
   async function save() {
     setMsg(null);
     try {
-      await getApi().updateProfile({ username, displayName: displayName.trim(), targetScore: target, dailyGoalQuestions: goal, hideFromGlobal: !showGlobal });
+      await getApi().updateProfile({ username, displayName: displayName.trim(), targetScore: target, targetProgram: program, dailyGoalQuestions: goal, hideFromGlobal: !showGlobal });
       setMsg('Sparat!');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Fel');
@@ -69,7 +72,18 @@ export default function Settings() {
         <T bold>Visningsnamn</T>
         <T size="xs" muted>Det namn dina vänner ser.</T>
         <TextInput value={displayName} onChangeText={setDisplayName} maxLength={40} accessibilityLabel="Visningsnamn" style={{ borderWidth: 2, borderColor: c.border, borderRadius: 12, padding: 12, color: c.text, backgroundColor: c.surfaceMuted }} />
-        <T bold>Målpoäng</T>
+        <T bold>Program du siktar på</T>
+        <T size="xs" muted>Målet sätts till programmets antagningsgräns + 0,20.</T>
+        <ProgramPicker
+          value={program}
+          onChange={(code) => {
+            setProgram(code);
+            const pr = findProgram(code);
+            if (pr) setTarget(programTarget(pr));
+          }}
+        />
+        <Button variant="ghost" title="Var kan jag komma in? ›" onPress={() => router.push('/antagning')} style={{ alignSelf: 'flex-start' }} />
+        <T bold>Målpoäng {formatHp(target)}</T>
         <View style={styles.grid}>
           {TARGETS.map((t) => <Choice key={t} label={formatHp(t)} selected={target === t} onPress={() => setTarget(t)} style={{ width: '18%' }} />)}
         </View>

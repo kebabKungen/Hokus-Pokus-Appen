@@ -7,6 +7,7 @@ import { SECTIONS, SESSION_MODE_LABELS, formatDuration } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Bars } from '@/components/Chart';
 import { Speech } from '@/components/Mascot';
+import { AdmissionSummary } from '@/components/Admission';
 import { ScoreCard } from '@/components/ScoreCard';
 import { Bar, ErrorBox, Loading } from '@/components/ui';
 import { getApi } from '@/lib/api';
@@ -54,6 +55,7 @@ function Home() {
       )}
 
       <ScoreCard e={d.estimate} target={d.profile.targetScore} />
+      <AdmissionSummary e={d.estimate} programCode={d.profile.targetProgram} />
 
       {d.continueSession && (
         <Link href={`/pass/${d.continueSession.id}`} className="card clickable row">

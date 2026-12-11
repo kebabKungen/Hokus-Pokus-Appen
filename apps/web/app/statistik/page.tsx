@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { DEFAULT_EXAM_FORMAT, SECTIONS, formatDuration, formatHp, formatPercent } from '@hpq/types';
+import { DEFAULT_EXAM_FORMAT, SECTIONS, findProgram, formatDuration, formatHp, formatPercent } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Bars, EstimateChart } from '@/components/Chart';
+import { AdmissionSummary } from '@/components/Admission';
 import { ScoreCard } from '@/components/ScoreCard';
 import { PopulationCard } from '@/components/NormalCurve';
 import { Bar, ErrorBox, Loading, SectionPill, TopBar } from '@/components/ui';
@@ -25,13 +26,14 @@ function Stats() {
     <div className="stack">
       <TopBar title="Statistik" />
       <ScoreCard e={s.estimate} target={profile.targetScore} />
+      <AdmissionSummary e={s.estimate} programCode={profile.targetProgram} />
       <Link href="/statistik/analys" className="card clickable row">
         <span className="bold">🔍 Analys</span>
         <span className="small muted">Heatmap, felmönster, tidsåtgång och prognos</span>
         <span className="spacer" />
         <span>›</span>
       </Link>
-      <PopulationCard population={s.population} />
+      <PopulationCard population={s.population} program={findProgram(profile.targetProgram)} target={profile.targetScore} />
       <div className="card stack-sm">
         <div className="bold">HP-estimat över tid</div>
         <EstimateChart points={s.history} target={profile.targetScore} />

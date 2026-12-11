@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { formatHp } from '@hpq/types';
+import { findProgram, formatHp, programTarget } from '@hpq/types';
+import { ProgramSelect } from '@/components/Admission';
 import { AppShell } from '@/components/AppShell';
 import { Speech } from '@/components/Mascot';
 import { Bar } from '@/components/ui';
@@ -20,6 +21,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [username, setUsername] = useState('');
   const [target, setTarget] = useState(1.5);
+  const [program, setProgram] = useState<string | null>(null);
   const [examDate, setExamDate] = useState('');
   const [goal, setGoal] = useState(10);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export default function Onboarding() {
       await getApi().updateProfile({
         ...(username ? { username } : {}),
         targetScore: target,
+        ...(program ? { targetProgram: program } : {}),
         examDate: examDate || null,
         dailyGoalQuestions: goal,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -64,9 +67,29 @@ export default function Onboarding() {
         {step === 1 && (
           <>
             <Speech>Vilket resultat siktar du på?</Speech>
+            <label className="field">
+              Välj ett program – så sätter vi målet åt dig
+              <ProgramSelect
+                value={program}
+                onChange={(c) => {
+                  setProgram(c);
+                  const p = findProgram(c);
+                  if (p) setTarget(programTarget(p));
+                }}
+              />
+            </label>
+            {program && (
+              <p className="small" role="status">
+                Ditt mål: <b>{formatHp(target)}</b> (gränsen {formatHp(findProgram(program)!.hpCutoff)} + 0,20 i marginal).
+              </p>
+            )}
+            <p className="small muted">Eller välj målet själv:</p>
             <div className="grid2" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
               {TARGETS.map((t) => (
-                <button key={t} className={`option ${target === t ? 'selected' : ''}`} style={{ justifyContent: 'center', fontWeight: 800 }} onClick={() => setTarget(t)}>
+                <button key={t} className={`option ${target === t ? 'selected' : ''}`} style={{ justifyContent: 'center', fontWeight: 800 }} onClick={() => {
+                  setTarget(t);
+                  setProgram(null);
+                }}>
                   {formatHp(t)}
                 </button>
               ))}

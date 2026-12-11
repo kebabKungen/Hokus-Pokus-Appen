@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
+import { SESSION_MODE_LABELS, findProgram, formatHp } from '@hpq/types';
 import { AppShell } from '@/components/AppShell';
 import { Mascot } from '@/components/Mascot';
 import { Avatar, TitleTag } from '@/components/Avatar';
@@ -32,7 +32,7 @@ function ProfileView() {
         <TitleTag cosmetics={p.cosmetics} />
         <div className="muted small">@{p.username} · medlem sedan {p.createdAt.slice(0, 10)}</div>
         <div className="row" style={{ justifyContent: 'center' }}>
-          <span className="pill">🎯 Mål {formatHp(p.targetScore)}</span>
+          <span className="pill">🎯 Mål {formatHp(p.targetScore)}{findProgram(p.targetProgram) ? ` · ${findProgram(p.targetProgram)!.name}` : ''}</span>
           <span className="pill xp">⚡ {p.xpTotal} XP</span>
           {days !== null && days >= 0 && <span className="pill">📅 {days} dagar kvar</span>}
         </div>

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Alert, Pressable } from 'react-native';
-import { SESSION_MODE_LABELS, formatHp } from '@hpq/types';
+import { SESSION_MODE_LABELS, findProgram, formatHp } from '@hpq/types';
 import { Button, Card, ErrorView, Loading, Mascot, Pill, Row, Screen, T } from '@/components';
 import { getApi, supabase } from '@/client';
 import { useData } from '@/use-data';
@@ -27,7 +27,7 @@ export default function Profile() {
         <TitleTag cosmetics={p.cosmetics} />
         <T size="sm" muted>@{p.username}</T>
         <Row>
-          <Pill>🎯 Mål {formatHp(p.targetScore)}</Pill>
+          <Pill>🎯 Mål {formatHp(p.targetScore)}{findProgram(p.targetProgram) ? ` · ${findProgram(p.targetProgram)!.name}` : ''}</Pill>
           <Pill>⚡ {p.xpTotal} XP</Pill>
         </Row>
         <Button title="🛍️ Butik" onPress={() => router.push('/butik')} />
