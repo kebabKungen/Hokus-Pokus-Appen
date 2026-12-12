@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { PUDDLE_MAX_PX, PUDDLE_MIN_PX, formatTokens, formatUsageDate, parseProjectUsage, puddleHeight } from './water';
+import {
+  PUDDLE_MAX_PX,
+  PUDDLE_MIN_PX,
+  SCENE_MAX_CREATURES,
+  formatTokens,
+  formatUsageDate,
+  parseProjectUsage,
+  puddleHeight,
+  puddleScene,
+} from './water';
 
 const sp = (s: string) => s.replace(/ /g, ' ');
 
@@ -33,5 +42,45 @@ describe('vattenpölen', () => {
     expect(parseProjectUsage('-1')).toEqual({ tokens: null, updatedAt: null });
     expect(parseProjectUsage('1e9')).toEqual({ tokens: null, updatedAt: null });
     expect(parseProjectUsage('')).toEqual({ tokens: null, updatedAt: null });
+  });
+});
+
+describe('livet i pölen', () => {
+  it('är deterministiskt', () => {
+    expect(puddleScene(485)).toEqual(puddleScene(485));
+  });
+  it('en liten pöl har botten och bubblor men inga djur', () => {
+    const s = puddleScene(PUDDLE_MIN_PX);
+    expect(s.creatures).toHaveLength(0);
+    expect(s.bottom).toBeGreaterThanOrEqual(10);
+    expect(puddleScene(59).creatures).toHaveLength(0);
+  });
+  it('fler djur ju större pöl, men högst taket', () => {
+    expect(puddleScene(485).creatures.length).toBe(9);
+    expect(puddleScene(1000).creatures.length).toBeGreaterThan(puddleScene(485).creatures.length);
+    expect(puddleScene(PUDDLE_MAX_PX).creatures.length).toBe(SCENE_MAX_CREATURES);
+    expect(puddleScene(PUDDLE_MAX_PX, 14).creatures.length).toBe(14);
+  });
+  it('har fiskar, bottendjur och växter, och allt ligger i vattnet', () => {
+    for (const h of [80, 200, 485, 1200, PUDDLE_MAX_PX]) {
+      const s = puddleScene(h);
+      for (const c of s.creatures) {
+        expect(c.top).toBeGreaterThanOrEqual(0);
+        expect(c.top + c.size).toBeLessThanOrEqual(h);
+        if (c.motion !== 'walk') expect(c.top + c.size).toBeLessThanOrEqual(h - s.bottom);
+        expect(c.phase).toBeGreaterThanOrEqual(0);
+        expect(c.phase).toBeLessThan(1);
+        expect(c.duration).toBeGreaterThan(0);
+      }
+      for (const d of s.decor) {
+        expect(d.x).toBeGreaterThanOrEqual(0);
+        expect(d.x).toBeLessThanOrEqual(95);
+      }
+    }
+    const s = puddleScene(485);
+    expect(s.creatures.some((c) => c.motion === 'walk')).toBe(true);
+    expect(s.creatures.some((c) => c.motion === 'swim')).toBe(true);
+    expect(s.decor.length).toBeGreaterThan(3);
+    expect(s.bubbles.length).toBeGreaterThan(2);
   });
 });

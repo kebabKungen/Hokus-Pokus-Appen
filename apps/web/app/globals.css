@@ -182,6 +182,69 @@ table.data th { background: var(--c-surface-muted); }
   animation: puddle-ripple 4s ease-out infinite;
 }
 @keyframes puddle-ripple { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-.puddle-wave { position: absolute; top: 2px; left: 0; width: 200%; height: 12px; fill: rgba(255, 255, 255, 0.4); animation: puddle-wave 6s linear infinite; }
+.puddle-wave { position: absolute; top: 2px; left: 0; width: 200%; height: 12px; fill: rgba(255, 255, 255, 0.4); animation: puddle-wave 6s linear infinite; z-index: 3; }
+.puddle-wave-back { top: 6px; height: 10px; fill: rgba(255, 255, 255, 0.18); animation-duration: 9s; animation-direction: reverse; }
 @keyframes puddle-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .puddle-wave, .puddle-water::after { animation: none; } }
+.puddle-caustics {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 30% 12% at 20% 20%, rgba(255, 255, 255, 0.14), transparent 70%),
+    radial-gradient(ellipse 25% 10% at 75% 45%, rgba(255, 255, 255, 0.1), transparent 70%),
+    radial-gradient(ellipse 35% 14% at 40% 70%, rgba(255, 255, 255, 0.08), transparent 70%);
+  background-size: 200% 100%;
+  animation: puddle-caustics 14s ease-in-out infinite alternate;
+}
+@keyframes puddle-caustics { from { background-position: 0% 0%; } to { background-position: 100% 6%; } }
+.puddle-floor { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; background: linear-gradient(180deg, #e8cf94 0%, #c9a45f 100%); }
+.puddle-floor svg { position: absolute; left: 0; top: -8px; width: 100%; height: 10px; fill: #e8cf94; }
+.puddle-floor::after {
+  content: '';
+  position: absolute;
+  inset: 4px 0 0;
+  background:
+    radial-gradient(circle at 12% 40%, #a88a55 2px, transparent 3px),
+    radial-gradient(circle at 37% 70%, #9c7f4c 2px, transparent 3px),
+    radial-gradient(circle at 63% 35%, #b19361 3px, transparent 4px),
+    radial-gradient(circle at 86% 65%, #9c7f4c 2px, transparent 3px);
+}
+.puddle-seaweed { position: absolute; z-index: 2; transform-origin: 50% 100%; animation: puddle-sway 5s ease-in-out infinite alternate; overflow: visible; }
+.puddle-seaweed path { fill: none; stroke: #2f9e5b; stroke-width: 4; stroke-linecap: round; }
+.puddle-seaweed path.thin { stroke: #48b873; stroke-width: 3; }
+.puddle-seaweed:nth-of-type(2n) { animation-duration: 6.5s; animation-delay: -2s; }
+@keyframes puddle-sway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.puddle-decor { position: absolute; z-index: 2; line-height: 1; }
+.puddle-bubble {
+  position: absolute;
+  bottom: 12px;
+  z-index: 2;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.15);
+  animation: puddle-bubble linear infinite;
+}
+@keyframes puddle-bubble {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 0.9; }
+  50% { transform: translate(6px, calc(var(--rise) * 0.5)); }
+  90% { opacity: 0.7; }
+  100% { transform: translate(-4px, var(--rise)); opacity: 0; }
+}
+.puddle-creature { position: absolute; left: 0; z-index: 2; line-height: 1; animation: puddle-swim ease-in-out infinite; }
+.puddle-creature.walk { animation-name: puddle-walk; animation-timing-function: linear; }
+.puddle-creature .bob { display: inline-block; animation: puddle-bob 3s ease-in-out infinite alternate; }
+.puddle-creature.drift .bob { animation: puddle-pulse 2.4s ease-in-out infinite alternate; }
+.puddle-creature.walk .bob { animation: puddle-scuttle 0.5s steps(2) infinite; }
+.puddle-creature .face { display: inline-block; animation: puddle-face steps(1) infinite; }
+.puddle-creature.walk .face, .puddle-creature.drift .face { animation: none; }
+/* Emojifiskar tittar åt vänster: spegla dem när de simmar åt höger. */
+@keyframes puddle-swim { 0% { left: 0; } 50% { left: calc(100% - var(--size)); } 100% { left: 0; } }
+@keyframes puddle-walk { 0% { left: 2%; } 50% { left: calc(98% - var(--size)); } 100% { left: 2%; } }
+@keyframes puddle-face { 0% { transform: scaleX(-1); } 50% { transform: scaleX(1); } }
+@keyframes puddle-bob { from { transform: translateY(-4px) rotate(-2deg); } to { transform: translateY(4px) rotate(2deg); } }
+@keyframes puddle-pulse { from { transform: translateY(-10px) scaleY(1.1); } to { transform: translateY(10px) scaleY(0.9); } }
+@keyframes puddle-scuttle { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .puddle-wave, .puddle-water::after, .puddle-caustics, .puddle-seaweed, .puddle-bubble, .puddle-creature, .puddle-creature .bob, .puddle-creature .face { animation: none !important; }
+  .puddle-bubble { display: none; }
+}

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +17,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { mascotShapes, type MascotMood } from '@hpq/brand';
 import { fontSizes, pressDepth, radii, spacing } from '@hpq/ui';
-import { SECTIONS, formatTokens, formatUsageDate, puddleHeight, type ProjectUsage, type SectionCode } from '@hpq/types';
+import {
+  SECTIONS,
+  formatTokens,
+  formatUsageDate,
+  puddleHeight,
+  puddleScene,
+  type ProjectUsage,
+  type SceneBubble,
+  type SceneCreature,
+  type SceneDecor,
+  type SectionCode,
+} from '@hpq/types';
 import { configured, getApi, supabase } from './client';
 import { useColors } from './theme';
 
@@ -79,20 +92,165 @@ export function WaterPuddle() {
         💧 {label}
         {u.updatedAt ? ` · uppdaterad ${formatUsageDate(u.updatedAt)}` : ''}
       </T>
-      <View style={{ height: h, borderRadius: 20, overflow: 'hidden' }}>
-        <Svg width="100%" height={h} viewBox={`0 0 240 ${h}`} preserveAspectRatio="none">
-          <Defs>
-            <LinearGradient id="puddle" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#6cc4f5" />
-              <Stop offset="0.35" stopColor="#3a96dc" />
-              <Stop offset="1" stopColor="#1f5fa8" />
-            </LinearGradient>
-          </Defs>
-          <Path d={`M0 8 Q 30 0 60 8 T 120 8 T 180 8 T 240 8 V ${h} H 0 Z`} fill="url(#puddle)" />
-          <Path d="M0 10 Q 30 4 60 10 T 120 10 T 180 10 T 240 10" stroke="rgba(255,255,255,0.35)" strokeWidth={2} fill="none" />
-        </Svg>
-      </View>
+      <PuddleWater height={h} />
     </View>
+  );
+}
+
+/** Ett värde som går 0 → 1 om och om igen (stannar om användaren vill ha minskade rörelser). */
+function useLoop(durationMs: number, enabled: boolean): Animated.Value {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!enabled) return;
+    const anim = Animated.loop(Animated.timing(v, { toValue: 1, duration: durationMs, easing: Easing.linear, useNativeDriver: true }));
+    anim.start();
+    return () => anim.stop();
+  }, [v, durationMs, enabled]);
+  return v;
+}
+
+const shifted = (v: Animated.Value, phase: number) => Animated.modulo(Animated.add(v, phase), 1);
+
+function useMotionAllowed(): boolean {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => alive && setAllowed(!reduce))
+      .catch(() => alive && setAllowed(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return allowed;
+}
+
+/** Vattnet med vågor, sandbotten, växter, djur och bubblor (issue #16). */
+function PuddleWater({ height: h }: { height: number }) {
+  const [w, setW] = useState(0);
+  const motion = useMotionAllowed();
+  const scene = puddleScene(h, 14);
+  const wave = useLoop(6000, motion);
+  const sway = useLoop(5000, motion);
+  const bob = useLoop(3000, motion);
+  return (
+    <View
+      style={{ height: h, borderRadius: 20, overflow: 'hidden' }}
+      onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Svg width="100%" height={h} viewBox={`0 0 240 ${h}`} preserveAspectRatio="none" style={{ position: 'absolute' }}>
+        <Defs>
+          <LinearGradient id="puddle" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#7fd0f8" />
+            <Stop offset="0.3" stopColor="#3a96dc" />
+            <Stop offset="1" stopColor="#1f5fa8" />
+          </LinearGradient>
+          <LinearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#e8cf94" />
+            <Stop offset="1" stopColor="#c9a45f" />
+          </LinearGradient>
+        </Defs>
+        <Path d={`M0 8 Q 30 0 60 8 T 120 8 T 180 8 T 240 8 V ${h} H 0 Z`} fill="url(#puddle)" />
+        <Path
+          d={`M0 ${h - scene.bottom + 4} Q 20 ${h - scene.bottom - 2} 45 ${h - scene.bottom + 3} T 95 ${h - scene.bottom + 2} T 150 ${
+            h - scene.bottom + 4
+          } T 200 ${h - scene.bottom + 1} T 240 ${h - scene.bottom + 4} V ${h} H 0 Z`}
+          fill="url(#sand)"
+        />
+      </Svg>
+      {w > 0 && (
+        <>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              top: 2,
+              left: 0,
+              width: w * 2,
+              height: 12,
+              transform: [{ translateX: wave.interpolate({ inputRange: [0, 1], outputRange: [0, -w] }) }],
+            }}
+          >
+            <Svg width={w * 2} height={12} viewBox="0 0 480 16" preserveAspectRatio="none">
+              <Path d="M0 8 Q 30 0 60 8 T 120 8 T 180 8 T 240 8 T 300 8 T 360 8 T 420 8 T 480 8 V 16 H 0 Z" fill="rgba(255,255,255,0.4)" />
+            </Svg>
+          </Animated.View>
+          {scene.bubbles.map((b) => (
+            <Bubble key={`b${b.id}`} b={b} w={w} rise={h - scene.bottom} motion={motion} />
+          ))}
+          {scene.decor.map((d) => (
+            <Decor key={`d${d.id}`} d={d} w={w} bottom={scene.bottom} sway={sway} />
+          ))}
+          {scene.creatures.map((c) => (
+            <Creature key={`c${c.id}`} c={c} w={w} bob={bob} motion={motion} />
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
+function Creature({ c, w, bob, motion }: { c: SceneCreature; w: number; bob: Animated.Value; motion: boolean }) {
+  const v = useLoop(c.duration * 1000, motion);
+  const pos = shifted(v, c.phase);
+  const min = c.motion === 'walk' ? w * 0.02 : 0;
+  const max = Math.max(min, (c.motion === 'walk' ? w * 0.98 : w) - c.size * 1.2);
+  const lift = c.motion === 'drift' ? 10 : c.motion === 'walk' ? 1 : 4;
+  const transform = [
+    { translateX: pos.interpolate({ inputRange: [0, 0.5, 1], outputRange: [min, max, min] }) },
+    { translateY: shifted(bob, c.phase).interpolate({ inputRange: [0, 0.5, 1], outputRange: [-lift, lift, -lift] }) },
+    // Emojifiskar tittar åt vänster: spegla dem när de simmar åt höger.
+    { scaleX: c.motion === 'swim' ? pos.interpolate({ inputRange: [0, 0.4999, 0.5, 1], outputRange: [-1, -1, 1, 1] }) : 1 },
+  ];
+  return (
+    <Animated.Text style={{ position: 'absolute', left: 0, top: c.top, fontSize: c.size, lineHeight: c.size * 1.2, transform }}>
+      {c.emoji}
+    </Animated.Text>
+  );
+}
+
+function Bubble({ b, w, rise, motion }: { b: SceneBubble; w: number; rise: number; motion: boolean }) {
+  const pos = shifted(useLoop(b.duration * 1000, motion), b.phase);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        bottom: 12,
+        left: (w * b.x) / 100,
+        width: b.size,
+        height: b.size,
+        borderRadius: b.size,
+        borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.75)',
+        backgroundColor: 'rgba(255,255,255,0.15)',
+        opacity: motion ? pos.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 0.9, 0.7, 0] }) : 0,
+        transform: [{ translateY: pos.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] }) }],
+      }}
+    />
+  );
+}
+
+function Decor({ d, w, bottom, sway }: { d: SceneDecor; w: number; bottom: number; sway: Animated.Value }) {
+  const left = (w * d.x) / 100;
+  const base = Math.round(bottom * 0.45);
+  if (d.kind === 'seaweed') {
+    const rotate = shifted(sway, (d.id % 3) / 3).interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-7deg', '7deg', '-7deg'] });
+    return (
+      <Animated.View
+        style={{ position: 'absolute', left, bottom: base, width: d.size / 3, height: d.size, transformOrigin: 'bottom', transform: [{ rotate }] }}
+      >
+        <Svg width={d.size / 3} height={d.size} viewBox="0 0 20 60" preserveAspectRatio="none">
+          <Path d="M10 60 C 2 45, 18 35, 9 22 S 14 6, 10 0" stroke="#2f9e5b" strokeWidth={4} strokeLinecap="round" fill="none" />
+          <Path d="M12 60 C 18 48, 6 40, 15 28" stroke="#48b873" strokeWidth={3} strokeLinecap="round" fill="none" />
+        </Svg>
+      </Animated.View>
+    );
+  }
+  return (
+    <Text style={{ position: 'absolute', left, bottom: base, fontSize: d.size, lineHeight: d.size * 1.2 }}>
+      {d.kind === 'coral' ? '🪸' : d.kind === 'shell' ? '🐚' : '🪨'}
+    </Text>
   );
 }
 
