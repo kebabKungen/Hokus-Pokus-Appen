@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -12,10 +12,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { mascotShapes, type MascotMood } from '@hpq/brand';
 import { fontSizes, pressDepth, radii, spacing } from '@hpq/ui';
-import { SECTIONS, type SectionCode } from '@hpq/types';
+import { SECTIONS, formatTokens, formatUsageDate, puddleHeight, type ProjectUsage, type SectionCode } from '@hpq/types';
+import { configured, getApi, supabase } from './client';
 import { useColors } from './theme';
 
 export function Mascot({ mood = 'happy', size = 80 }: { mood?: MascotMood; size?: number }) {
@@ -30,11 +31,68 @@ export function Mascot({ mood = 'happy', size = 80 }: { mood?: MascotMood; size?
 
 export function Screen({ children, scroll = true, padded = true }: { children: ReactNode; scroll?: boolean; padded?: boolean }) {
   const c = useColors();
-  const inner = <View style={{ padding: padded ? spacing.lg : 0, gap: spacing.lg, paddingBottom: 48 }}>{children}</View>;
+  const inner = (
+    <View style={{ padding: padded ? spacing.lg : 0, gap: spacing.lg, paddingBottom: 48 }}>
+      {children}
+      {scroll && <WaterPuddle />}
+    </View>
+  );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'left', 'right']}>
       {scroll ? <ScrollView keyboardShouldPersistTaps="handled">{inner}</ScrollView> : inner}
     </SafeAreaView>
+  );
+}
+
+// Vattenförbrukning (issue #16): hämtas en gång och delas mellan skärmarna.
+let usage: Promise<ProjectUsage | null> | null = null;
+async function loadUsage(): Promise<ProjectUsage | null> {
+  // Bara inloggade: inloggningsskärmen ska inte göra ett anrop som nekas.
+  const { data } = await supabase().auth.getSession();
+  if (!data.session) return null;
+  usage ??= getApi()
+    .getProjectUsage()
+    .catch(() => {
+      usage = null;
+      return null;
+    });
+  return usage;
+}
+
+/** En gemensam vattenpöl längst ner som växer med projektets tokenförbrukning. */
+export function WaterPuddle() {
+  const [u, setU] = useState<ProjectUsage | null>(null);
+  useEffect(() => {
+    if (!configured) return;
+    let alive = true;
+    void loadUsage().then((v) => alive && setU(v));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!u || u.tokens === null) return null;
+  const h = puddleHeight(u.tokens);
+  const label = `Projektets förbrukning: ${formatTokens(u.tokens)}`;
+  return (
+    <View style={{ marginTop: spacing.lg, gap: 6 }} accessibilityLabel={label} testID="water-puddle">
+      <T size="xs" muted center>
+        💧 {label}
+        {u.updatedAt ? ` · uppdaterad ${formatUsageDate(u.updatedAt)}` : ''}
+      </T>
+      <View style={{ height: h, borderRadius: 20, overflow: 'hidden' }}>
+        <Svg width="100%" height={h} viewBox={`0 0 240 ${h}`} preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="puddle" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#6cc4f5" />
+              <Stop offset="0.35" stopColor="#3a96dc" />
+              <Stop offset="1" stopColor="#1f5fa8" />
+            </LinearGradient>
+          </Defs>
+          <Path d={`M0 8 Q 30 0 60 8 T 120 8 T 180 8 T 240 8 V ${h} H 0 Z`} fill="url(#puddle)" />
+          <Path d="M0 10 Q 30 4 60 10 T 120 10 T 180 10 T 240 10" stroke="rgba(255,255,255,0.35)" strokeWidth={2} fill="none" />
+        </Svg>
+      </View>
+    </View>
   );
 }
 

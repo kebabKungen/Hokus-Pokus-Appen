@@ -13,6 +13,7 @@ import type {
   Cosmetics,
   Passage,
   Question,
+  ProjectUsage,
 } from '@hpq/types';
 import type { HpEstimate, Reliability } from '@hpq/scoring';
 import type { DailyGoalState, LevelInfo, ShopSlot, ShopVisual, StreakState, WeeklyGoalState } from '@hpq/gamification';
@@ -449,6 +450,8 @@ export interface AdminResetResult {
 
 export interface Api {
   health(): Promise<{ ok: boolean; ai: boolean }>;
+  /** Projektets gemensamma tokenförbrukning, visas som en vattenpöl (issue #16). */
+  getProjectUsage(): Promise<ProjectUsage>;
   getDashboard(): Promise<DashboardData>;
   getStats(): Promise<StatsData>;
   /** Fördjupad analys: heatmap, felanalys, tidsåtgång och prognos (issue #10). */

@@ -6,6 +6,7 @@ import { getApi } from '@/lib/api';
 import { applyAppearance } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { Loading } from './ui';
+import { WaterPuddle } from './WaterPuddle';
 
 const NAV = [
   { href: '/hem', icon: '🏠', label: 'Hem' },
@@ -46,7 +47,10 @@ export function AppShell({ children, nav = true, wide = false }: { children: Rea
   }
   return (
     <>
-      <main className={`shell ${wide ? 'wide' : ''}`}>{children}</main>
+      <main className={`shell ${wide ? 'wide' : ''}`}>
+        {children}
+        <WaterPuddle />
+      </main>
       {nav && (
         <nav className="nav" aria-label="Huvudmeny">
           {NAV.map((n) => (

@@ -54,3 +54,22 @@ describe('sanitizeProviderMessage', () => {
     expect(sanitizeProviderMessage('x'.repeat(500))).toHaveLength(200);
   });
 });
+
+describe('vattenförbrukning (issue #16)', () => {
+  const okDb = { auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'a@example.com' } }, error: null }) } };
+  it('kräver inloggning', async () => {
+    expect((await handleApi(ctx, { method: 'GET', path: '/project-usage', authorization: null })).status).toBe(401);
+  });
+  it('ger projektets siffra, eller null när den inte är satt', async () => {
+    const withUsage = { ...ctx, db: okDb, projectUsage: { tokens: 455238075, updatedAt: '2026-12-12' } } as unknown as ServerContext;
+    expect(await handleApi(withUsage, { method: 'GET', path: '/project-usage', authorization: 'Bearer t' })).toEqual({
+      status: 200,
+      body: { tokens: 455238075, updatedAt: '2026-12-12' },
+    });
+    const without = { ...ctx, db: okDb } as unknown as ServerContext;
+    expect(await handleApi(without, { method: 'GET', path: '/project-usage', authorization: 'Bearer t' })).toEqual({
+      status: 200,
+      body: { tokens: null, updatedAt: null },
+    });
+  });
+});

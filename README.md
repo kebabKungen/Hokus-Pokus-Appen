@@ -122,7 +122,11 @@ node apps/web/e2e/smoke.mjs
    | `ALLOWED_EMAILS` | Din e-postadress (flera separeras med komma). Bara dessa konton släpps in. Saknas den svarar API:t 503. |
    | `ANTHROPIC_API_KEY` | *Valfri.* Slår på AI-förklaringar (se [AI_INTEGRATION.md](AI_INTEGRATION.md)) |
    | `USER_KEY_ENCRYPTION_SECRET` | *Valfri.* `openssl rand -base64 32`. Låter användare lägga in en egen AI-nyckel för AI-övning |
+   | `PROJECT_TOKENS` | *Valfri.* Projektets totala tokenförbrukning (heltal). Visas som en vattenpöl längst ner på varje sida (issue #16). Saknas den visas ingen pöl |
+   | `PROJECT_TOKENS_UPDATED_AT` | *Valfri.* Datum då `PROJECT_TOKENS` senast räknades, `ÅÅÅÅ-MM-DD` |
 4. Klicka **Deploy**. Testa sedan att `https://<din-app>.vercel.app/api/health` svarar `{"ok":true}`.
+
+**Vid varje driftsättning:** räkna om projektets tokenförbrukning med `node tools/scripts/project-tokens.mjs` (summerar Claude Codes sessionsloggar) och uppdatera `PROJECT_TOKENS` och `PROJECT_TOKENS_UPDATED_AT` i Vercel innan du driftsätter, så att vattenpölen följer med.
 
 Sidorna är markerade `noindex`, så sökmotorer indexerar dem inte.
 

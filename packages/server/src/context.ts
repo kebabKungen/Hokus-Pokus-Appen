@@ -1,5 +1,5 @@
 import type { AIClient, KeyedAIProvider } from '@hpq/ai';
-import type { AiProviderId } from '@hpq/types';
+import type { AiProviderId, ProjectUsage } from '@hpq/types';
 import type { DB } from '@hpq/database';
 
 export interface ServerContext {
@@ -21,6 +21,8 @@ export interface ServerContext {
   userKeySecret?: string;
   /** Skapar en AI-leverantör med användarens egen nyckel. Saknas den kan egna nycklar inte användas. */
   userAiProvider?: (provider: AiProviderId, apiKey: string, model: string) => KeyedAIProvider;
+  /** Projektets totala tokenförbrukning (PROJECT_TOKENS), visas som en vattenpöl (issue #16). */
+  projectUsage?: ProjectUsage;
 }
 
 /** Exakt adress, eller hel domän om posten börjar med "@" (t.ex. "@example.com"). */

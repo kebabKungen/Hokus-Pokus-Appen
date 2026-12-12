@@ -56,6 +56,11 @@ type Handler = (ctx: ServerContext, userId: string, params: string[], body: unkn
 
 const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   { method: 'GET', pattern: /^\/dashboard$/, handler: (c, u) => getDashboard(c, u) },
+  {
+    method: 'GET',
+    pattern: /^\/project-usage$/,
+    handler: async (c) => c.projectUsage ?? { tokens: null, updatedAt: null },
+  },
   { method: 'GET', pattern: /^\/stats$/, handler: (c, u) => getStats(c, u) },
   { method: 'GET', pattern: /^\/analysis$/, handler: (c, u) => getAnalysis(c, u) },
   { method: 'GET', pattern: /^\/shop$/, handler: (c, u) => getShop(c, u) },

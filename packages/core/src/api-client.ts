@@ -69,6 +69,7 @@ export function createApiClient(opts: ApiClientOptions): Api {
     getStats: () => request('GET', '/stats'),
     getAnalysis: () => request('GET', '/analysis'),
     health: () => request('GET', '/health'),
+    getProjectUsage: () => request('GET', '/project-usage'),
     getProgress: () => request('GET', '/progress'),
     getProfile: () => request('GET', '/profile'),
     updateProfile: (update) => request('PATCH', '/profile', update),

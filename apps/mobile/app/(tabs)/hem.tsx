@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MASCOT_LINES, pickLine } from '@hpq/brand';
 import { SECTIONS, SESSION_MODE_LABELS } from '@hpq/types';
 import { spacing } from '@hpq/ui';
-import { Bar, Button, Card, ErrorView, Loading, Mascot, Pill, Row, T } from '@/components';
+import { Bar, Button, Card, ErrorView, Loading, Mascot, Pill, Row, T, WaterPuddle } from '@/components';
 import { getApi } from '@/client';
 import { AdmissionSummary } from '@/Admission';
 import { ScoreCard } from '@/ScoreCard';
@@ -134,6 +134,7 @@ export default function Home() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
         {content}
+        <WaterPuddle />
       </ScrollView>
     </SafeAreaView>
   );

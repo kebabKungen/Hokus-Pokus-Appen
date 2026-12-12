@@ -3,6 +3,7 @@ import { AnthropicProvider } from '@hpq/ai/anthropic';
 import { createUserProvider } from '@hpq/ai/providers';
 import { createAdminClient } from '@hpq/database';
 import { handleApi, parseAllowedEmails, type ServerContext } from '@hpq/server';
+import { parseProjectUsage } from '@hpq/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,8 @@ function context(): ServerContext {
       // Egna AI-nycklar krypteras med en hemlighet som bara finns i serverns miljö.
       userKeySecret: process.env.USER_KEY_ENCRYPTION_SECRET || undefined,
       userAiProvider: createUserProvider,
+      // Projektets totala tokenförbrukning (issue #16); uppdateras i Vercel vid varje driftsättning.
+      projectUsage: parseProjectUsage(process.env.PROJECT_TOKENS, process.env.PROJECT_TOKENS_UPDATED_AT),
     };
   }
   return ctx;

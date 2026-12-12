@@ -155,3 +155,33 @@ table.data th { background: var(--c-surface-muted); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs button { border: 2px solid var(--c-border); background: var(--c-surface); color: var(--c-text); border-radius: 999px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
 .tabs button[aria-selected='true'] { background: var(--c-primary); color: var(--c-on-primary); border-color: var(--c-primary); }
+
+/* Vattenförbrukning (issue #16) */
+.puddle { margin-top: 32px; }
+.puddle-caption { text-align: center; margin: 0 0 6px; }
+.puddle-water {
+  position: relative;
+  margin: 0 -6px;
+  border-radius: 46% 54% 38% 62% / 34px 26px 44px 38px;
+  background:
+    radial-gradient(ellipse 22% 14px at 28% 34px, rgba(255, 255, 255, 0.45), transparent 70%),
+    radial-gradient(ellipse 14% 10px at 70% 60px, rgba(255, 255, 255, 0.3), transparent 70%),
+    linear-gradient(180deg, #7fd0f8 0%, #3a96dc 30%, #1f5fa8 100%);
+  box-shadow: inset 0 8px 0 rgba(255, 255, 255, 0.3), inset 0 -10px 24px rgba(10, 40, 90, 0.25), 0 6px 0 rgba(31, 95, 168, 0.2);
+  overflow: hidden;
+}
+.puddle-water::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 18px;
+  width: 26%;
+  height: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  animation: puddle-ripple 4s ease-out infinite;
+}
+@keyframes puddle-ripple { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.puddle-wave { position: absolute; top: 2px; left: 0; width: 200%; height: 12px; fill: rgba(255, 255, 255, 0.4); animation: puddle-wave 6s linear infinite; }
+@keyframes puddle-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .puddle-wave, .puddle-water::after { animation: none; } }
