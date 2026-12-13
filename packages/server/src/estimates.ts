@@ -11,6 +11,7 @@ import {
 import type { ScoreSummary } from '@hpq/core';
 import type { Tables } from '@hpq/database';
 import { fetchAll, HttpError, type ServerContext } from './context';
+import { IN_CHUNK } from './chunks';
 
 type EstimateRow = Tables<'score_estimates'>;
 
@@ -38,11 +39,11 @@ export async function loadNormTables(ctx: ServerContext): Promise<NormTable[]> {
 export async function loadItemParams(ctx: ServerContext, ids: string[]): Promise<Map<string, ItemParameters>> {
   const out = new Map<string, ItemParameters>();
   const unique = [...new Set(ids)];
-  for (let i = 0; i < unique.length; i += 300) {
+  for (let i = 0; i < unique.length; i += IN_CHUNK) {
     const { data, error } = await ctx.db
       .from('item_statistics')
       .select('question_id, b, b_sd, a')
-      .in('question_id', unique.slice(i, i + 300))
+      .in('question_id', unique.slice(i, i + IN_CHUNK))
       .not('b', 'is', null);
     if (error) throw new HttpError(500, error.message);
     for (const r of data ?? []) {

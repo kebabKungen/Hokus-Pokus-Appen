@@ -4,16 +4,15 @@ import type { SectionCode } from '@hpq/types';
 import { fetchAll, HttpError, type ServerContext } from './context';
 import { loadAnswerKeys } from './content';
 import { safeTimeZone, todayKey } from './progress';
-
-const CHUNK = 200;
+import { IN_CHUNK } from './chunks';
 
 async function inChunks<T>(
   ids: string[],
   load: (chunk: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
   const out: T[] = [];
-  for (let i = 0; i < ids.length; i += CHUNK) {
-    const { data, error } = await load(ids.slice(i, i + CHUNK));
+  for (let i = 0; i < ids.length; i += IN_CHUNK) {
+    const { data, error } = await load(ids.slice(i, i + IN_CHUNK));
     if (error) throw new HttpError(500, error.message);
     out.push(...(data ?? []));
   }

@@ -238,6 +238,20 @@ describe('API', () => {
   it('listor, historik och export', async () => {
     expect((await api<unknown[]>('GET', '/sessions')).body.length).toBeGreaterThan(3);
     expect((await api<unknown[]>('GET', '/exams')).status).toBe(200);
+    // Provlistan: nyast först, även inom ett år med flera vårprov (2022: mars och maj) och höstprov.
+    const codes = ['ZZ-2022-03-12', 'ZZ-2022-05-07', 'ZZ-2022-10-23'];
+    await db.query(
+      `insert into exams (code, label, year, term, exam_date, provenance) values
+        ('ZZ-2022-03-12', 'ZZ mars', 2022, 'var', '2022-03-12', 'TEST'),
+        ('ZZ-2022-05-07', 'ZZ maj', 2022, 'var', '2022-05-07', 'TEST'),
+        ('ZZ-2022-10-23', 'ZZ oktober', 2022, 'host', '2022-10-23', 'TEST')`,
+    );
+    try {
+      const exams = (await api<{ label: string }[]>('GET', '/exams')).body.map((e) => e.label).filter((l) => l.startsWith('ZZ '));
+      expect(exams).toEqual(['ZZ oktober', 'ZZ maj', 'ZZ mars']);
+    } finally {
+      await db.query('delete from exams where code = any($1)', [codes]);
+    }
     const h = await api<{ stem: string }[]>('GET', '/history/XYZ');
     expect(h.body.length).toBeGreaterThan(0);
     const ex = await api<Record<string, unknown[]>>('GET', '/export');

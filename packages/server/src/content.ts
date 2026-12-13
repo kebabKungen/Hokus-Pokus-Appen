@@ -1,6 +1,7 @@
 import type { Passage, Question, QuestionMedia, SectionCode } from '@hpq/types';
 import type { PoolItem } from '@hpq/question-engine';
 import { fetchAll, HttpError, type ServerContext } from './context';
+import { IN_CHUNK } from './chunks';
 
 type Rights = 'unknown' | 'personal_use' | 'licensed' | 'own';
 
@@ -144,13 +145,13 @@ export async function loadQuestions(
     question_options: { id: string; label: string; text: string; position: number }[];
     question_media: MediaRow[];
   }[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
+  for (let i = 0; i < ids.length; i += IN_CHUNK) {
     const { data, error } = await ctx.db
       .from('questions')
       .select(
         'id, version, section, provenance, exam_id, number, stem, statements, passage_id, difficulty, source_note, question_options(id, label, text, position), question_media(id, kind, storage_path, table_data, alt, width, height, position)',
       )
-      .in('id', ids.slice(i, i + 200));
+      .in('id', ids.slice(i, i + IN_CHUNK));
     if (error) throw new HttpError(500, error.message);
     rows.push(...((data ?? []) as unknown as typeof rows));
   }
@@ -207,11 +208,11 @@ export async function loadAnswerKeys(
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const ids = [...new Set(pairs.map((p) => p.questionId))];
-  for (let i = 0; i < ids.length; i += 200) {
+  for (let i = 0; i < ids.length; i += IN_CHUNK) {
     const { data, error } = await ctx.db
       .from('answer_keys')
       .select('question_id, question_version, correct_option_id')
-      .in('question_id', ids.slice(i, i + 200));
+      .in('question_id', ids.slice(i, i + IN_CHUNK));
     if (error) throw new HttpError(500, error.message);
     for (const k of data ?? []) out.set(`${k.question_id}:${k.question_version}`, k.correct_option_id);
   }

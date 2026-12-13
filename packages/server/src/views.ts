@@ -447,6 +447,8 @@ export async function listExams(ctx: ServerContext, userId: string): Promise<Exa
     .from('exams')
     .select('id, label, year, term, provenance, questions(count), exam_norms(count)')
     .order('year', { ascending: false })
+    // Senaste provtillfället först inom året (term i bokstavsordning sätter våren före hösten).
+    .order('exam_date', { ascending: false, nullsFirst: false })
     .order('term', { ascending: false });
   if (error) throw new HttpError(500, error.message);
   const { data: attempts } = await ctx.db
