@@ -23,8 +23,34 @@ export interface Line {
 }
 
 const SHY = '­';
-const WORD_GAP = 1.1; // punkter
 const INDD_SLUG = /\.indd\s+\d+\b/;
+
+/**
+ * Sätter ihop popplers ord på en rad. Glappet mellan orden avgör om det är ett mellanslag:
+ * poppler delar ibland ett ord ("f|yllda" 0,52 pt, "s|amma" 0,1 pt) och tät utslutning ger
+ * smala mellanslag ("Fotografer och" 1,1 pt, "för. Vi" 0,41 pt). Därför (punkter):
+ * - framför skiljetecken ("_____,", "istäcke...") krävs ≥ 1,1,
+ * - efter skiljetecken ("rundgång”. Vad") räcker ≥ 0,35,
+ * - annars ≥ 0,55.
+ * Rader där mjukt bindestreck (U+00AD) står i stället för mellanslag (vår 2023, vår 2019:
+ * "fräscha­tag.­Sen­flera") får mellanslag i stället.
+ */
+export function joinWords(words: { x0: number; x1: number; text: string }[]): string {
+  let text = '';
+  let prev: { x1: number; text: string } | null = null;
+  for (const w of words) {
+    if (prev) {
+      const gap = w.x0 - prev.x1;
+      const min = /^[.,;:!?…)\]”’]/.test(w.text) ? 1.1 : /[.,;:!?…)\]”’]$/.test(prev.text) ? 0.35 : 0.55;
+      if (gap >= min) text += ' ';
+    }
+    text += w.text;
+    prev = w;
+  }
+  const shyBetween = (text.match(/[^\s\u00ad]\u00ad[^\s\u00ad]/g) ?? []).length;
+  if (shyBetween >= 3 || (shyBetween >= 2 && !text.includes(' '))) text = text.replace(/\u00ad/g, ' ');
+  return text.replace(/\s+/g, ' ').trim();
+}
 
 function decode(s: string): string {
   return s
@@ -48,16 +74,12 @@ export async function readLines(pdfPath: string): Promise<Line[]> {
     for (const blockXml of pageXml.split(/<block /).slice(1)) {
       block++;
       for (const m of blockXml.matchAll(/<line xMin="([\d.]+)" yMin="[\d.]+" xMax="[\d.]+" yMax="([\d.]+)">([\s\S]*?)<\/line>/g)) {
-        // Mellanrum mellan ord är ≥ 1,3 pt i dessa häften; mindre glapp (< 1,1 pt) är
-        // inget mellanslag utan t.ex. "_____," eller "istäcke..." som poppler delat.
-        let text = '';
-        let prevEnd: number | null = null;
-        for (const w of m[3]!.matchAll(/<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([\s\S]*?)<\/word>/g)) {
-          if (prevEnd !== null && Number(w[1]) - prevEnd >= WORD_GAP) text += ' ';
-          text += decode(w[3]!);
-          prevEnd = Number(w[2]);
-        }
-        text = text.replace(/\s+/g, ' ').trim();
+        const words = [...m[3]!.matchAll(/<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([\s\S]*?)<\/word>/g)].map((w) => ({
+          x0: Number(w[1]),
+          x1: Number(w[2]),
+          text: decode(w[3]!),
+        }));
+        const text = joinWords(words);
         // Tryckeriets märkrad ("Reg 17 A Version 3 gm.indd 3") hör inte till provet.
         if (!text || INDD_SLUG.test(text)) continue;
         const xMin = Number(m[1]);

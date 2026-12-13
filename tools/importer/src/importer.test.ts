@@ -216,3 +216,41 @@ describe('uppgiftsnummer i kvantitativa häften', () => {
     expect(QUESTION_NUMBER.test('123.')).toBe(false);
   });
 });
+
+describe('ord på en rad', () => {
+  // Ord med vänster- och högerkant i punkter; `gap` är glappet till föregående ord.
+  const row = (...parts: [string, number][]) => {
+    let x = 0;
+    return parts.map(([text, gap]) => {
+      const x0 = x + gap;
+      x = x0 + text.length * 5;
+      return { x0, x1: x, text };
+    });
+  };
+
+  it('skiljer delade ord från smala mellanslag', async () => {
+    const { joinWords } = await import('./verbal');
+    expect(joinWords(row(['f', 0], ['yllda', 0.52]))).toBe('fyllda');
+    expect(joinWords(row(['s', 0], ['amma', 0.1]))).toBe('samma');
+    expect(joinWords(row(['Fotografer', 0], ['och', 1.1], ['journalister', 1.1]))).toBe('Fotografer och journalister');
+    expect(joinWords(row(['ltävlingen', 0], ['Tour', 0.6]))).toBe('ltävlingen Tour');
+    expect(joinWords(row(['2', 0], ['000', 0.56]))).toBe('2 000');
+    expect(joinWords(row(['(', 0], ['jämfört', 0.51]))).toBe('(jämfört');
+  });
+
+  it('mellanslag efter skiljetecken men inte före', async () => {
+    const { joinWords } = await import('./verbal');
+    expect(joinWords(row(['för.', 0], ['Vi', 0.41]))).toBe('för. Vi');
+    expect(joinWords(row(['rundgång”.', 0], ['Vad', 0.42]))).toBe('rundgång”. Vad');
+    expect(joinWords(row(['_____', 0], [',', 0.29]))).toBe('_____,');
+    expect(joinWords(row(['istäcke', 0], ['...', 0.56]))).toBe('istäcke...');
+  });
+
+  it('mjukt bindestreck i stället för mellanslag', async () => {
+    const { joinWords } = await import('./verbal');
+    expect(joinWords(row(['fräscha­tag.­Sen­flera­veckor­', 0]))).toBe('fräscha tag. Sen flera veckor');
+    expect(joinWords(row(['pet­”sluttande­plan”?', 0]))).toBe('pet ”sluttande plan”?');
+    // äkta mjuka bindestreck i en vanlig rad lämnas kvar
+    expect(joinWords(row(['forsk­nings­projektet', 0], ['var', 1.6], ['att', 1.6]))).toBe('forsk­nings­projektet var att');
+  });
+});
