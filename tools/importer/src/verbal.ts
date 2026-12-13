@@ -24,6 +24,10 @@ export interface Line {
 
 const SHY = '­';
 const INDD_SLUG = /\.indd\s+\d+\b/;
+// Tryckeriets tidsstämpel längst ner på sidan ("2017-01-18 08:49:20", 2017–2018).
+export const PRINT_STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/;
+// "FORTSÄTT PÅ NÄSTA SIDA »" (versaler 2017, gemener 2018) hör inte till uppgiften.
+export const CONTINUE_NOTE = /^fortsätt på nästa sida\s*»?$/i;
 
 /**
  * Sätter ihop popplers ord på en rad. Glappet mellan orden avgör om det är ett mellanslag:
@@ -88,7 +92,7 @@ export async function readLines(pdfPath: string): Promise<Line[]> {
         }));
         const text = joinWords(words);
         // Tryckeriets märkrad ("Reg 17 A Version 3 gm.indd 3") hör inte till provet.
-        if (!text || INDD_SLUG.test(text)) continue;
+        if (!text || INDD_SLUG.test(text) || PRINT_STAMP.test(text) || CONTINUE_NOTE.test(text)) continue;
         const xMin = Number(m[1]);
         pageLines.push({ page: i + 1, col: xMin < mid - 5 ? 0 : 1, y: Number(m[3]), yMin: Number(m[2]), block, text, xMin } as never);
       }

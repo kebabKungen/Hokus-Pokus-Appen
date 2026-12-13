@@ -378,3 +378,43 @@ describe('innehållsyta på kvantitativa sidor', () => {
     expect(rect.y1).toBe(559 - 9 - 3);
   });
 });
+
+describe('tryckerirader i verbala häften', () => {
+  it('känner igen tidsstämpel och fortsättningsnotis men inte vanlig text', async () => {
+    const { PRINT_STAMP, CONTINUE_NOTE } = await import('./verbal');
+    expect(PRINT_STAMP.test('2017-01-18 08:49:20')).toBe(true);
+    expect(PRINT_STAMP.test('E omständlig 2018-04-10 13:12:12')).toBe(false);
+    expect(CONTINUE_NOTE.test('FORTSÄTT PÅ NÄSTA SIDA »')).toBe(true);
+    expect(CONTINUE_NOTE.test('Fortsätt på nästa sida »')).toBe(true);
+    expect(CONTINUE_NOTE.test('Fortsätt på nästa sida med uppgift 12.')).toBe(false);
+  });
+});
+
+describe('DTK-alternativ som text', () => {
+  it('tar bort slutnotisen och faller tillbaka till bild när texten är osäker', async () => {
+    const { safeOptionTexts, unsafeOptionText } = await import('./uhr');
+    const opts = (texts: string[]) => texts.map((text, i) => ({ label: 'ABCD'[i]!, text }));
+    expect(safeOptionTexts(opts(['15 procent', '30 procent', '45 procent', '55 procent DTK PROVET ÄR SLUT. FINNS TID ÖVER, KONTROLLERA DINA SVAR.']))).toEqual(
+      opts(['15 procent', '30 procent', '45 procent', '55 procent']),
+    );
+    expect(safeOptionTexts(opts(['1 500 km2', '2 000 km2', '2 700 km2', '3 500 km2'])))!.toEqual(opts(['1 500 km²', '2 000 km²', '2 700 km²', '3 500 km²']));
+    // hösten 2015 uppgift 38: tabell med två kolumner, och nästa uppgift har följt med
+    expect(safeOptionTexts(opts(['0 40 000', '50 000 70 000', '50 000 190 000 40 000 D 190 000 –23– 39. För vilket år', '1788']))).toBeNull();
+    expect(unsafeOptionText('2007 2005')).toBe(true);
+    expect(unsafeOptionText('2 100 000')).toBe(false);
+    expect(unsafeOptionText('13 800')).toBe(false);
+    expect(unsafeOptionText('1756')).toBe(false);
+    expect(unsafeOptionText('Blacken och Granfjärden respektive Ekoln och Görväln')).toBe(false);
+    expect(unsafeOptionText('Göteborgs-Tidningen')).toBe(false);
+    expect(unsafeOptionText('x2 + 1')).toBe(true);
+  });
+});
+
+describe('DTK-figurens rubrik', () => {
+  it('hoppar över sidhuvud och sidnummer', async () => {
+    const { figureTitle } = await import('./uhr');
+    expect(figureTitle('      DELPROV DTK – DIAGRAM, TABELLER OCH KARTOR\n   Miljösanktionsavgifter\n')).toBe('Miljösanktionsavgifter');
+    expect(figureTitle('DTK\n– 16 –\nDödsorsaker')).toBe('Dödsorsaker');
+    expect(figureTitle('\n\n')).toBe('Underlag');
+  });
+});

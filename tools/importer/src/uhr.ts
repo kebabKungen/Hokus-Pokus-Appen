@@ -112,13 +112,41 @@ const SUPERSCRIPT: Record<string, string> = { '2': '²', '3': '³' };
  * Enheter i kvadrat/kubik ("km2") skrivs om till "km²"; finns andra bokstäver
  * direkt följda av siffror (möjlig upphöjd text) används bilden i stället.
  */
+/** Figurens rubrik: första raden som inte är sidhuvud ("DTK", "DELPROV DTK – …" i 2013–2018) eller sidnummer. */
+export function figureTitle(pageText: string): string {
+  return (
+    pageText
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !/^(DTK|DELPROV)\b/.test(l) && !/^–\s*\d+\s*–$/.test(l)) ?? 'Underlag'
+  );
+}
+
 export function safeOptionTexts(opts: { label: string; text: string }[] | null): { label: Label; text: string }[] | null {
   if (!opts) return null;
   const fixed = opts.map((o) => ({
     label: o.label as Label,
-    text: o.text.replace(/\b(km|dm|cm|mm|m)([23])\b/g, (_, unit: string, n: string) => unit + SUPERSCRIPT[n]),
+    text: o.text
+      // "55 procent DTK PROVET ÄR SLUT. FINNS TID ÖVER, …" på sista sidan (2014–2015)
+      .replace(/\s*(?:DTK\s+)?PROVET\s*Ä\s*R\s+SLUT\b.*$/, '')
+      .replace(/\b(km|dm|cm|mm|m)([23])\b/g, (_, unit: string, n: string) => unit + SUPERSCRIPT[n]),
   }));
-  return fixed.some((o) => /\p{L}\d/u.test(o.text) || !o.text) ? null : fixed;
+  return fixed.some((o) => !o.text || unsafeOptionText(o.text)) ? null : fixed;
+}
+
+/**
+ * Alternativtext som inte går att lita på: siffra direkt efter bokstav (formler), sidnummer
+ * ("–23–"), nästa uppgift ("39. För vilket …"), andra svarsbokstäver ("… D 190 000"), eller flera tal
+ * utan rubriker ("50 000 70 000" ur en tabell med två kolumner, hösten 2015).
+ */
+export function unsafeOptionText(text: string): boolean {
+  if (/\p{L}\d/u.test(text) || /–\s*\d+\s*–/.test(text) || /(?:^|\s)\d{1,2}\.\s+\p{Lu}/u.test(text)) return true;
+  if (/\s[A-E]\s+[\d\p{Lu}]/u.test(text)) return true;
+  if (/^\d[\d ]*$/.test(text)) {
+    const groups = text.split(' ');
+    if (groups.slice(1).some((g) => g.length !== 3)) return true;
+  }
+  return false;
 }
 
 export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
@@ -160,11 +188,7 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
       const rel = (f: string) => relative(o.dir, `${outDir}/${f}`);
       for (const fig of m.figures) {
         const text = await pdfLayoutText(p.pdf, fig.page);
-        const title =
-          text
-            .split('\n')
-            .map((l) => l.trim())
-            .find((l) => l && !/^DTK\b/.test(l) && !/^–\s*\d+\s*–$/.test(l)) ?? 'Underlag';
+        const title = figureTitle(text);
         const first = fig.forQuestions[0]!;
         const last = fig.forQuestions[fig.forQuestions.length - 1]!;
         passages.push({

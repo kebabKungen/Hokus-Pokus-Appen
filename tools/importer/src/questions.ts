@@ -196,7 +196,7 @@ export function contentRect(page: PageInfo) {
   const flat = page.items.filter((i) => i.rot === 0);
   const header = flat.filter((i) => i.y < 62);
   // "PROVET ÄR SLUT. FINNS TID ÖVER, …" står ibland ovanför sidfoten (liggande sidor 2013–2015).
-  const footer = flat.filter((i) => FOOTER.test(i.str) || i.y > page.height - 48 || /^PROVET\s*Ä\s*R\s+SLUT/i.test(i.str));
+  const footer = flat.filter((i) => FOOTER.test(i.str) || i.y > page.height - 48 || /^(PROVET\s*Ä\s*R\s+SLUT|FORTSÄTT PÅ NÄSTA SIDA)/i.test(i.str));
   const y0 = header.length ? Math.max(...header.map((i) => i.y)) + 4 : 32;
   const y1 = footer.length ? Math.min(...footer.map((i) => i.y - i.h)) - 3 : page.height - 45;
   return { x0: 28, x1: page.width - 28, y0, y1 };
