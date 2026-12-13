@@ -126,6 +126,17 @@ export async function renderUpright(pdfPath: string, page: PageInfo, dpi: number
       const inY = y >= cy0 && y < cy1;
       for (let x = 0; x < W; x++) if (!inY || x < cx0 || x >= cx1) flat.data[y * W + x] = 255;
     }
+    // Vridna sidmarkeringar vid kanten på liggande sidor ("DTK", "– 17 –", hösten 2014).
+    for (const m of edgeMarks(page)) {
+      // Texten löper längs y vid 90°/270°, längs x annars; tvärs över är den bara en radhöjd.
+      const along = (Math.max(m.str.length * m.h * 0.7, m.h) + 4) * s;
+      const across = (m.h * 1.2 + 3) * s;
+      const vertical = m.rot === 90 || m.rot === 270;
+      const [rx, ry] = vertical ? [across, along] : [along, across];
+      const [mx, my] = [m.x * s, m.y * s];
+      for (let y = Math.max(0, Math.floor(my - ry)); y < Math.min(H, Math.ceil(my + ry)); y++)
+        for (let x = Math.max(0, Math.floor(mx - rx)); x < Math.min(W, Math.ceil(mx + rx)); x++) flat.data[y * W + x] = 255;
+    }
     // 2) Vrid upprätt.
     const { data, info } = await sharp(flat.data, { raw: { width: W, height: H, channels: 1 } })
       .rotate(angle)
@@ -164,14 +175,28 @@ function removeVerticalRules(r: Raster, threshold = 200) {
   }
 }
 
+const MARK = /^(DTK?|XYZ|KVA|NOG)$/;
+
+/** Vridna sidhuvuden och sidfötter nära sidans kant (inte axeltexter i figurer). */
+export function edgeMarks(page: Pick<PageInfo, 'width' | 'height' | 'items'>) {
+  const edge = 60;
+  return page.items.filter(
+    (i) =>
+      i.rot !== 0 &&
+      (MARK.test(i.str.trim()) || FOOTER.test(i.str.trim())) &&
+      (i.x < edge || i.x > page.width - edge || i.y < edge || i.y > page.height - edge),
+  );
+}
+
 /**
  * Sidans innehållsyta i originalriktning (punkter): innanför sidhuvud ("XYZ",
  * "DTK", "XYZ – Matematisk problemlösning"), sidfot ("– 7 –") och skärmärken.
  */
-function contentRect(page: PageInfo) {
+export function contentRect(page: PageInfo) {
   const flat = page.items.filter((i) => i.rot === 0);
   const header = flat.filter((i) => i.y < 62);
-  const footer = flat.filter((i) => FOOTER.test(i.str) || i.y > page.height - 48);
+  // "PROVET ÄR SLUT. FINNS TID ÖVER, …" står ibland ovanför sidfoten (liggande sidor 2013–2015).
+  const footer = flat.filter((i) => FOOTER.test(i.str) || i.y > page.height - 48 || /^PROVET\s*Ä\s*R\s+SLUT/i.test(i.str));
   const y0 = header.length ? Math.max(...header.map((i) => i.y)) + 4 : 32;
   const y1 = footer.length ? Math.min(...footer.map((i) => i.y - i.h)) - 3 : page.height - 45;
   return { x0: 28, x1: page.width - 28, y0, y1 };

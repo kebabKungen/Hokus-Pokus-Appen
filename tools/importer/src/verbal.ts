@@ -38,7 +38,14 @@ const INDD_SLUG = /\.indd\s+\d+\b/;
 export function joinWords(words: { x0: number; x1: number; text: string }[]): string {
   let text = '';
   let prev: { x1: number; text: string } | null = null;
-  for (const w of words) {
+  words.forEach((w, i) => {
+    // Ett ensamt mjukt bindestreck ligger ofta ovanpå grannbokstaven ("f" "­" "örhärskande") och
+    // påverkar inte mellanslagen; glappet mäts från ordet före. Först eller sist på raden behålls det
+    // som ett eget ord ("h" + "\u00ad ämmar", "lyssna \u00ad" + "\u00adpå"), så att radskarvarna blir rätt.
+    if (prev && i < words.length - 1 && /^\u00ad+$/.test(w.text)) {
+      text += w.text;
+      return;
+    }
     if (prev) {
       const gap = w.x0 - prev.x1;
       const min = /^[.,;:!?…)\]”’]/.test(w.text) ? 1.1 : /[.,;:!?…)\]”’]$/.test(prev.text) ? 0.35 : 0.55;
@@ -46,7 +53,7 @@ export function joinWords(words: { x0: number; x1: number; text: string }[]): st
     }
     text += w.text;
     prev = w;
-  }
+  });
   const shyBetween = (text.match(/[^\s\u00ad]\u00ad[^\s\u00ad]/g) ?? []).length;
   if (shyBetween >= 3 || (shyBetween >= 2 && !text.includes(' '))) text = text.replace(/\u00ad/g, ' ');
   return text.replace(/\s+/g, ' ').trim();
@@ -73,8 +80,8 @@ export async function readLines(pdfPath: string): Promise<Line[]> {
     const pageLines: Omit<Line, 'x0'>[] & { xMin: number }[] = [];
     for (const blockXml of pageXml.split(/<block /).slice(1)) {
       block++;
-      for (const m of blockXml.matchAll(/<line xMin="([\d.]+)" yMin="[\d.]+" xMax="[\d.]+" yMax="([\d.]+)">([\s\S]*?)<\/line>/g)) {
-        const words = [...m[3]!.matchAll(/<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([\s\S]*?)<\/word>/g)].map((w) => ({
+      for (const m of blockXml.matchAll(/<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">([\s\S]*?)<\/line>/g)) {
+        const words = [...m[4]!.matchAll(/<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([\s\S]*?)<\/word>/g)].map((w) => ({
           x0: Number(w[1]),
           x1: Number(w[2]),
           text: decode(w[3]!),
@@ -83,8 +90,17 @@ export async function readLines(pdfPath: string): Promise<Line[]> {
         // Tryckeriets märkrad ("Reg 17 A Version 3 gm.indd 3") hör inte till provet.
         if (!text || INDD_SLUG.test(text)) continue;
         const xMin = Number(m[1]);
-        pageLines.push({ page: i + 1, col: xMin < mid - 5 ? 0 : 1, y: Number(m[2]), block, text, xMin } as never);
+        pageLines.push({ page: i + 1, col: xMin < mid - 5 ? 0 : 1, y: Number(m[3]), yMin: Number(m[2]), block, text, xMin } as never);
       }
+    }
+    // En ensam punkt i en punktlista kan ha annan radhöjd än texten (hösten 2021: yMax 22 pt för högt);
+    // yMin stämmer. Punkten sätts framför raden den hör till.
+    const pl = pageLines as unknown as { col: number; yMin: number; xMin: number; text: string }[];
+    for (const b of pl.filter((l) => l.text === '•')) {
+      const item = pl.find((l) => l !== b && l.col === b.col && l.xMin > b.xMin && Math.abs(l.yMin - b.yMin) < 3);
+      if (!item) continue;
+      item.text = `• ${item.text}`;
+      pl.splice(pl.indexOf(b), 1);
     }
     // spaltens vänsterkant = minsta xMin bland spaltens rader
     for (const col of [0, 1] as const) {
@@ -201,6 +217,17 @@ export interface VerbalParse {
 // Äldre häften (t.ex. 2017) skriver "DELPROV ORD – ORDFÖRSTÅELSE".
 const SECTION_HEADER = /^(?:DELPROV )?(ORD – Ordförståelse|Svensk läsförståelse – LÄS|LÄS – Läsförståelse|LÄS|MEK – Meningskomplettering|MEK|ELF.*)$/i;
 const PAGE_FOOTER = /^–\s*\d+\s*–$/;
+
+/**
+ * Ordförklaring ("polletterat kolli = bagage …"): termen är högst fyra ord och bara bokstäver,
+ * så att löptext med likhetstecken ("hög = 63", "2x = 2 • x") inte tolkas som förklaring.
+ */
+export function isGloss(text: string): boolean {
+  const i = text.indexOf(' = ');
+  if (i < 0) return false;
+  const term = text.slice(0, i);
+  return /^\p{L}[\p{L}\s’'-]*$/u.test(term) && term.split(' ').length <= 4;
+}
 const QUESTION = /^(\d{1,2})\.\s+(.*)$/;
 const OPTION = /^([A-E])\s+(.*)$/;
 
@@ -236,7 +263,8 @@ export function parseVerbal(lines: Line[]): VerbalParse {
   const review: string[] = [];
   const questions: VerbalQuestion[] = [];
   const passages: VerbalPassage[] = [];
-  type Para = { kind: 'p' | 'byline' | 'head' | 'gloss'; lines: string[] };
+  // bullet = punktens vänsterkant, för punktlistor
+  type Para = { kind: 'p' | 'byline' | 'head' | 'gloss'; lines: string[]; bullet?: number };
   let passage: { title: string; paras: Para[]; questions: number[] } | null = null;
   let current: { q: VerbalQuestion; stem: string[]; opt: string[] | null } | null = null;
   let lasMode: 'text' | 'questions' = 'text';
@@ -293,10 +321,17 @@ export function parseVerbal(lines: Line[]): VerbalParse {
       // författarrad (högerställd)
       if (last?.kind === 'byline' && sameCol && gap < 20) last.lines.push(l.text);
       else passage.paras.push({ kind: 'byline', lines: [l.text] });
-    } else if (/ = /.test(l.text) && l.x0 < 5) {
+    } else if (l.x0 < 5 && isGloss(l.text)) {
       // ordförklaring ("polletterat kolli = bagage …"): egen rad, termen i fetstil
       const [term, ...rest] = l.text.split(' = ');
       passage.paras.push({ kind: 'gloss', lines: [`**${term}** = ${rest.join(' = ')}`] });
+    } else if (l.text.startsWith('• ')) passage.paras.push({ kind: 'p', lines: [l.text], bullet: l.x0 });
+    else if (last?.bullet !== undefined && sameCol && gap <= 20) {
+      // Fortsättning på en punkt. Hängande indrag (hösten 2021: punkt och text på x18) gör att en rad
+      // längre till vänster är nytt stycke; en indragen rad efter avslutad mening är ett nytt stycke (våren 2017).
+      const newPara = l.x0 < last.bullet - 5 || (l.x0 > last.bullet + 5 && /[.!?”]$/.test(last.lines.at(-1)!));
+      if (newPara) passage.paras.push({ kind: 'p', lines: [l.text] });
+      else last.lines.push(l.text);
     } else if (!last || (last.kind !== 'p' && last.kind !== 'gloss') || l.x0 > 5 || gap > 20) passage.paras.push({ kind: 'p', lines: [l.text] });
     else last.lines.push(l.text);
   };

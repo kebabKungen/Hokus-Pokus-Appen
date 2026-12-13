@@ -186,6 +186,56 @@ describe('verbala provpass', () => {
     expect(questions).toHaveLength(1);
     expect(review.filter((r) => r.startsWith('OKÄND'))).toEqual([]);
   });
+
+  it('håller ihop punkter med hängande indrag (hösten 2021)', async () => {
+    const { parseVerbal } = await import('./verbal');
+    const at = (y: number, x0: number, text: string) => ({ ...line(1, y, text), x0 });
+    const lines = [
+      line(1, 60, 'LÄS'),
+      line(1, 100, 'Texten'),
+      at(120, 0, 'Åtta kriterier:'),
+      at(134, 18, '• Innovativitet: nya känneteck-'),
+      at(148, 18, 'en i litteraturen.'),
+      at(162, 18, '• Polyvalens: flertydigt.'),
+      at(190, 0, 'Dessa tillämpas.'),
+      line(1, 300, 'Uppgifter'),
+      line(1, 320, '11. Fråga?'),
+      ...options(1, 320),
+    ];
+    const { passages } = parseVerbal(lines);
+    expect(passages[0]!.body.split('\n\n')).toEqual([
+      'Åtta kriterier:',
+      '• Innovativitet: nya kännetecken i litteraturen.',
+      '• Polyvalens: flertydigt.',
+      'Dessa tillämpas.',
+    ]);
+  });
+
+  it('punkter utan hängande indrag och indraget stycke efter listan (våren 2017, hösten 2024)', async () => {
+    const { parseVerbal } = await import('./verbal');
+    const at = (y: number, x0: number, text: string) => ({ ...line(1, y, text), x0 });
+    const lines = [
+      line(1, 60, 'LÄS'),
+      line(1, 100, 'Texten'),
+      at(120, 0, 'Förklaringarna:'),
+      at(134, 3.8, '• Ordet radie kommer av det latin-'),
+      at(148, 0, 'ska ordet radius.'),
+      at(162, 4.7, '• Ordet diameter är sam-'),
+      at(176, 0, 'mansatt av diá och métron.'),
+      at(190, 11, 'Så nu vet jag det.'),
+      at(204, 0, 'Och mer.'),
+      line(1, 300, 'Uppgifter'),
+      line(1, 320, '11. Fråga?'),
+      ...options(1, 320),
+    ];
+    const { passages } = parseVerbal(lines);
+    expect(passages[0]!.body.split('\n\n')).toEqual([
+      'Förklaringarna:',
+      '• Ordet radie kommer av det latinska ordet radius.',
+      '• Ordet diameter är sammansatt av diá och métron.',
+      'Så nu vet jag det. Och mer.',
+    ]);
+  });
 });
 
 describe('UHR-facit', () => {
@@ -236,6 +286,28 @@ describe('ord på en rad', () => {
     expect(joinWords(row(['ltävlingen', 0], ['Tour', 0.6]))).toBe('ltävlingen Tour');
     expect(joinWords(row(['2', 0], ['000', 0.56]))).toBe('2 000');
     expect(joinWords(row(['(', 0], ['jämfört', 0.51]))).toBe('(jämfört');
+    // ensamt mjukt bindestreck ovanpå "f" (vår 2026)
+    expect(
+      joinWords([
+        { x0: 218.79, x1: 221.78, text: 'f' },
+        { x0: 218.81, x1: 220.98, text: '\u00ad' },
+        { x0: 221.94, x1: 276.5, text: 'örhärskande' },
+        { x0: 278.09, x1: 304.47, text: 'teorin' },
+      ]),
+    ).toBe('f\u00adörhärskande teorin');
+    // först eller sist på raden räknas glappet som vanligt (radskarvar i vår 2024 och vår 2026)
+    expect(
+      joinWords([
+        { x0: 201.97, x1: 203.59, text: '\u00ad' },
+        { x0: 207.53, x1: 238.4, text: 'ämmar' },
+      ]),
+    ).toBe('\u00ad ämmar');
+    expect(
+      joinWords([
+        { x0: 241.66, x1: 268.83, text: 'lyssna' },
+        { x0: 271.32, x1: 273.8, text: '\u00ad' },
+      ]),
+    ).toBe('lyssna \u00ad');
   });
 
   it('mellanslag efter skiljetecken men inte före', async () => {
@@ -252,5 +324,57 @@ describe('ord på en rad', () => {
     expect(joinWords(row(['pet­”sluttande­plan”?', 0]))).toBe('pet ”sluttande plan”?');
     // äkta mjuka bindestreck i en vanlig rad lämnas kvar
     expect(joinWords(row(['forsk­nings­projektet', 0], ['var', 1.6], ['att', 1.6]))).toBe('forsk­nings­projektet var att');
+  });
+});
+
+describe('ordförklaringar i LÄS-texter', () => {
+  it('känner igen förklaringar men inte löptext med likhetstecken', async () => {
+    const { isGloss } = await import('./verbal');
+    expect(isGloss('polletterat kolli = bagage inlämnat för transport')).toBe(true);
+    expect(isGloss('l’ancien régime = ”den gamla regimen”')).toBe(true);
+    expect(isGloss('KK-stiftelsen = Stiftelsen för kunskaps- och kompetensutveckling')).toBe(true);
+    expect(isGloss('sekvens: hög = 53, låg = 19).')).toBe(false);
+    expect(isGloss('100 = starkast tänkbara smärta.')).toBe(false);
+    expect(isGloss('och att 2x + x = 3x. Tredje delen är modellering.')).toBe(false);
+    expect(isGloss('(papegojfåglar = Psittaciformes). Eftersom')).toBe(false);
+    expect(isGloss('”Självvalt livsslut” = självmord har alltid funnits')).toBe(false);
+    expect(isGloss('olika temperaturer på en skala från 0 = ingen smärta till')).toBe(false);
+  });
+});
+
+describe('sidmarkeringar på liggande sidor', () => {
+  it('hittar vridna DTK och sidnummer vid kanten men inte axeltexter', async () => {
+    const { edgeMarks } = await import('./questions');
+    const item = (str: string, x: number, y: number, rot: number) => ({ str, x, y, h: 9, w: 20, rot });
+    const marks = edgeMarks({
+      width: 859,
+      height: 612,
+      items: [
+        item('DTK', 822, 541, 270),
+        item('– 17 –', 42, 293, 270),
+        item('Antal per 100 000', 300, 300, 270),
+        item('DTK', 400, 300, 270),
+        item('Uppgifter', 108, 93, 0),
+      ] as never,
+    });
+    expect(marks.map((m) => [m.str, m.x])).toEqual([
+      ['DTK', 822],
+      ['– 17 –', 42],
+    ]);
+  });
+});
+
+describe('innehållsyta på kvantitativa sidor', () => {
+  it('räknar "PROVET ÄR SLUT" som sidfot även ovanför sidfotsmarginalen', async () => {
+    const { contentRect } = await import('./questions');
+    const item = (str: string, x: number, y: number) => ({ str, x, y, h: 9, w: 100, rot: 0 });
+    const rect = contentRect({
+      page: 23,
+      width: 859,
+      height: 612,
+      rotation: 0,
+      items: [item('40.', 81, 120), item('D 55 procent', 100, 300), item('PROVET Ä R SLUT. FINNS TID ÖVER,', 648, 559)] as never,
+    });
+    expect(rect.y1).toBe(559 - 9 - 3);
   });
 });
