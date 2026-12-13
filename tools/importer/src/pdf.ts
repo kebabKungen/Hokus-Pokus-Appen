@@ -100,7 +100,8 @@ export function parseNormTable(text: string): { rawMin: number; rawMax: number; 
   const out: { rawMin: number; rawMax: number; normed: number }[] = [];
   // En rad per intervall: "0 - 17  0.0  1601 …" (UHR 2026) eller "0–21 0,00" (äldre tabeller).
   // Förankrad vid radstart så att kolumnerna med antal och andel inte tolkas som intervall.
-  const re = /^\s*(\d{1,2})\s*(?:[–-]\s*(\d{1,2}))?\s+([0-2][,.]\d{1,2})(?!\d)/gm;
+  // Normerad poäng 0 kan skrivas "0" utan decimaler (hösten 2016).
+  const re = /^\s*(\d{1,2})\s*(?:[–-]\s*(\d{1,2}))?\s+([0-2](?:[,.]\d{1,2})?)(?![\d,.])/gm;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     const rawMin = Number(m[1]);

@@ -52,19 +52,21 @@ export async function readPages(pdfPath: string): Promise<PageInfo[]> {
   const pages: PageInfo[] = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
-    if (page.rotate) throw new Error(`Sidan ${p} har /Rotate ${page.rotate}, vilket inte stöds än`);
+    // Sidor med /Rotate (liggande DTK-sidor 2013–2015) visas och renderas vridna; texten räknas
+    // om till den vridna sidans koordinater nedan.
     const vp = page.getViewport({ scale: 1 });
     const items: TextItem[] = [];
     for (const raw of (await page.getTextContent()).items as { str: string; transform: number[]; height: number }[]) {
       if (!raw.str?.trim()) continue;
       const [a, b, c, d, x, y] = raw.transform as [number, number, number, number, number, number];
-      const rot = ((Math.round((Math.atan2(b, a) * 180) / Math.PI / 90) * 90) % 360 + 360) % 360;
+      // Vinkel moturs i sidans eget koordinatsystem; /Rotate vrider visningen medurs.
+      const rot = (((Math.round((Math.atan2(b, a) * 180) / Math.PI / 90) * 90 - page.rotate) % 360) + 360) % 360;
       // Teckenhöjd ur textmatrisens skala; PDF:ens egen höjd är ibland orimlig.
       const size = Math.hypot(c, d);
       const h = size >= 5 && size <= 30 ? size : 10;
-      // Koordinater relativt sidans synliga yta (CropBox), som renderingen använder.
-      const [vx0, , , vy1] = page.view as [number, number, number, number];
-      items.push({ str: raw.str.trim(), x: x - vx0, y: vy1 - y, rot, h });
+      // Koordinater i den visade sidan (CropBox och /Rotate), som renderingen använder.
+      const [vx, vy] = vp.convertToViewportPoint(x, y) as [number, number];
+      items.push({ str: raw.str.trim(), x: vx, y: vy, rot, h });
     }
     // Dominerande rotation viktad efter textlängd.
     const weight = new Map<number, number>();
@@ -218,6 +220,7 @@ async function saveRegion(r: Raster, box: { left: number; top: number; width: nu
 }
 
 const FOOTER = /^–\s*\d+\s*–$/;
+export const QUESTION_NUMBER = /^(\d{1,2})\.(?:$|\s+\S)/;
 
 export async function cropQuestions(
   pdfPath: string,
@@ -233,6 +236,7 @@ export async function cropQuestions(
   let expected = 1;
   let pendingFigures: CropManifest['figures'] = [];
   let inFigureSection = false;
+  const numberXs: number[] = [];
 
   for (const page of pages) {
     const text = page.items.map((i) => i.str).join(' ');
@@ -247,14 +251,20 @@ export async function cropQuestions(
     const pageH = up[0]?.pageH ?? page.height;
 
     // Uppgiftsnummer i läsordning (spalt för spalt), i följd från förväntat nummer.
+    // Numret kan stå ensamt ("26.") eller i samma textbit som frågan ("26. Vilket är …", 2017).
+    // Ibland saknas punkten i numrets textbit ("24"). Då godtas numret om punkten står som
+    // egen textbit direkt efter ("40" + "."), eller om det är nästa i följd och står i samma
+    // vänsterkant som tidigare uppgiftsnummer.
+    const dotAfter = (i: (typeof up)[number]) => up.some((j) => j.str === '.' && Math.abs(j.y - i.y) < 1 && j.x > i.x && j.x - i.x < 20);
     const candidates = up
-      .filter((i) => /^\d{1,2}\.$/.test(i.str) && i.rot === page.rotation)
-      .map((i) => ({ n: Number(i.str.slice(0, -1)), x: i.x, y: i.y, h: i.h }))
+      .filter((i) => (QUESTION_NUMBER.test(i.str) || /^\d{1,2}$/.test(i.str)) && i.rot === page.rotation)
+      .map((i) => ({ n: Number(/^\d{1,2}/.exec(i.str)![0]), bare: /^\d{1,2}$/.test(i.str) && !dotAfter(i), x: i.x, y: i.y, h: i.h }))
       .sort((a, b) => Math.round(a.x / 120) - Math.round(b.x / 120) || a.y - b.y);
     const numbers: typeof candidates = [];
     for (const c of candidates) {
-      if (c.n === expected) {
+      if (c.n === expected && (!c.bare || numberXs.some((x) => Math.abs(x - c.x) < 1.5))) {
         numbers.push(c);
+        if (!c.bare && !numberXs.some((x) => Math.abs(x - c.x) < 0.5)) numberXs.push(c.x);
         expected++;
       }
     }

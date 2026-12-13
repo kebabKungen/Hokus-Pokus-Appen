@@ -87,6 +87,11 @@ D slapp`;
       { rawMin: 18, rawMax: 19, normed: 0.1 },
       { rawMin: 76, rawMax: 80, normed: 2 },
     ]);
+    // Hösten 2016: lägsta poängen skrivs "0" utan decimaler
+    expect(parseNormTable('       0 - 18                     0                    1215             2.2                  2.2\n     19 - 20                    0.1                    968              1.8                  4.0')).toEqual([
+      { rawMin: 0, rawMax: 18, normed: 0 },
+      { rawMin: 19, rawMax: 20, normed: 0.1 },
+    ]);
   });
 });
 
@@ -131,5 +136,83 @@ describe('radbrytningar i verbala texter', () => {
     expect(joinLines(['till Sve-', 'rige.'])).toBe('till Sverige.');
     expect(joinLines(['fisk-', 'och kött'])).toBe('fisk- och kött');
     expect(joinLines(['EU-', 'vännerna'])).toBe('EU-vännerna');
+  });
+});
+
+describe('verbala provpass', () => {
+  const line = (page: number, y: number, text: string, col: 0 | 1 = 0) => ({ page, col, y, x0: 0, block: page * 100 + y, text });
+  const options = (page: number, y: number) => ['A x', 'B y', 'C z', 'D w'].map((t, i) => line(page, y + 10 + i * 10, t));
+
+  it('läser en LÄS-text som fortsätter på sidor utan sidhuvud', async () => {
+    const { parseVerbal } = await import('./verbal');
+    const lines = [
+      line(1, 60, 'LÄS'),
+      line(1, 100, 'Första texten'),
+      line(1, 120, 'Brödtext ett.'),
+      line(1, 300, 'Uppgifter'),
+      line(1, 320, '11. Fråga elva?'),
+      ...options(1, 320),
+      line(2, 100, 'Andra texten'),
+      line(2, 120, 'Brödtext två.'),
+      line(3, 120, 'Mer text.'),
+      line(3, 300, 'Uppgifter'),
+      line(3, 320, '12. Fråga tolv?'),
+      ...options(3, 320),
+      line(4, 60, 'MEK'),
+      line(4, 100, '13. En mening _____.'),
+      ...options(4, 100),
+    ];
+    const { questions, passages } = parseVerbal(lines);
+    expect(questions.map((q) => [q.number, q.section, q.passageKey])).toEqual([
+      [11, 'LAS', 'las-1'],
+      [12, 'LAS', 'las-2'],
+      [13, 'MEK', undefined],
+    ]);
+    expect(passages.map((p) => p.title)).toEqual(['Första texten', 'Andra texten']);
+    expect(passages[1]!.body).toBe('Brödtext två. Mer text.');
+  });
+
+  it('hoppar över BLANKSIDA efter LÄS', async () => {
+    const { parseVerbal } = await import('./verbal');
+    const lines = [
+      line(1, 60, 'LÄS'),
+      line(1, 100, 'Texten'),
+      line(1, 300, 'Uppgifter'),
+      line(1, 320, '11. Fråga?'),
+      ...options(1, 320),
+      line(2, 400, 'BLANKSIDA'),
+    ];
+    const { questions, review } = parseVerbal(lines);
+    expect(questions).toHaveLength(1);
+    expect(review.filter((r) => r.startsWith('OKÄND'))).toEqual([]);
+  });
+});
+
+describe('UHR-facit', () => {
+  it('läser alla provpass och markerar uppgifter med flera godkända svar', async () => {
+    const { parseFacit } = await import('./uhr');
+    const text = [
+      ' Provpass 1 (= DYS 1)        Provpass 2 (= DYS 2)',
+      ' Verbal del al               Kvantitativ del pv',
+      '  32   C                     32   D',
+      '  33   C, D                  33   C',
+      '  34   A                     34   A',
+    ].join('\n');
+    const facit = parseFacit(text);
+    expect(facit.get(1)!.get(33)).toEqual(['C', 'D']);
+    expect(facit.get(2)!.get(33)).toBe('C');
+    expect(facit.get(1)!.get(34)).toBe('A');
+    expect(facit.get(2)!.size).toBe(3);
+  });
+});
+
+describe('uppgiftsnummer i kvantitativa häften', () => {
+  it('känner igen numret ensamt och i samma textbit som frågan', async () => {
+    const { QUESTION_NUMBER } = await import('./questions');
+    expect(QUESTION_NUMBER.exec('26.')?.[1]).toBe('26');
+    expect(QUESTION_NUMBER.exec('26. Vilket är det positiva tvåsiffriga talet?')?.[1]).toBe('26');
+    expect(QUESTION_NUMBER.test('2.5')).toBe(false);
+    expect(QUESTION_NUMBER.test('26')).toBe(false);
+    expect(QUESTION_NUMBER.test('123.')).toBe(false);
   });
 });

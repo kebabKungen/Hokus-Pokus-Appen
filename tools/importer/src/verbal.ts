@@ -24,6 +24,7 @@ export interface Line {
 
 const SHY = '­';
 const WORD_GAP = 1.1; // punkter
+const INDD_SLUG = /\.indd\s+\d+\b/;
 
 function decode(s: string): string {
   return s
@@ -57,7 +58,8 @@ export async function readLines(pdfPath: string): Promise<Line[]> {
           prevEnd = Number(w[2]);
         }
         text = text.replace(/\s+/g, ' ').trim();
-        if (!text) continue;
+        // Tryckeriets märkrad ("Reg 17 A Version 3 gm.indd 3") hör inte till provet.
+        if (!text || INDD_SLUG.test(text)) continue;
         const xMin = Number(m[1]);
         pageLines.push({ page: i + 1, col: xMin < mid - 5 ? 0 : 1, y: Number(m[2]), block, text, xMin } as never);
       }
@@ -174,7 +176,8 @@ export interface VerbalParse {
   review: string[];
 }
 
-const SECTION_HEADER = /^(ORD – Ordförståelse|Svensk läsförståelse – LÄS|LÄS|MEK – Meningskomplettering|MEK|ELF.*)$/;
+// Äldre häften (t.ex. 2017) skriver "DELPROV ORD – ORDFÖRSTÅELSE".
+const SECTION_HEADER = /^(?:DELPROV )?(ORD – Ordförståelse|Svensk läsförståelse – LÄS|LÄS – Läsförståelse|LÄS|MEK – Meningskomplettering|MEK|ELF.*)$/i;
 const PAGE_FOOTER = /^–\s*\d+\s*–$/;
 const QUESTION = /^(\d{1,2})\.\s+(.*)$/;
 const OPTION = /^([A-E])\s+(.*)$/;
@@ -189,10 +192,12 @@ type Section = VerbalQuestion['section'];
 function pageSection(lines: Line[]): Section | 'ELF' | null {
   for (const l of lines) {
     if (l.y > 80 || !SECTION_HEADER.test(l.text)) continue;
-    if (l.text.startsWith('ORD')) return 'ORD';
-    if (l.text.includes('LÄS')) return 'LAS';
-    if (l.text.startsWith('MEK')) return 'MEK';
-    if (l.text.startsWith('ELF')) return 'ELF';
+    // 2018 skriver rubriken med gemener (kapitäler): "delprov läs – läsförståelse".
+    const text = l.text.toUpperCase().replace(/^DELPROV /, '');
+    if (text.startsWith('ORD')) return 'ORD';
+    if (text.includes('LÄS')) return 'LAS';
+    if (text.startsWith('MEK')) return 'MEK';
+    if (text.startsWith('ELF')) return 'ELF';
   }
   return null;
 }
@@ -280,7 +285,8 @@ export function parseVerbal(lines: Line[]): VerbalParse {
     const all = lines
       .filter((l) => l.page === page)
       .map((l) => ({ ...l, text: fixSoftHyphens(l.text, review) }));
-    const section = pageSection(all);
+    // En LÄS-text kan fortsätta på en sida utan sidhuvud (t.ex. hösten 2023, s. 6–7).
+    const section: Section | 'ELF' | null = pageSection(all) ?? (prevSection === 'LAS' && !all.some((l) => /BLANKSIDA/i.test(l.text)) ? 'LAS' : null);
     const body = all.filter((l) => !(l.y <= 80 && SECTION_HEADER.test(l.text)) && !PAGE_FOOTER.test(l.text));
     if (section === null || section === 'ELF') continue;
     if (section !== prevSection) {

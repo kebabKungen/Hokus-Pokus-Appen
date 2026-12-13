@@ -62,19 +62,21 @@ export async function pdfLayoutText(pdf: string, page?: number): Promise<string>
  * Tolkar UHR:s facit: en kolumn per provpass ("Provpass 2 (= DYS 1)" …) och
  * rader med "nummer bokstav" för varje kolumn.
  */
-export function parseFacit(text: string): Map<number, Map<number, Label>> {
+export function parseFacit(text: string): Map<number, Map<number, Label | Label[]>> {
   const header = text.split('\n').find((l) => /Provpass\s+\d+.*Provpass\s+\d+/.test(l));
   if (!header) throw new Error('Hittar ingen rubrikrad med provpassen i facit');
   const passes = [...header.matchAll(/Provpass\s+(\d+)/g)].map((m) => Number(m[1]));
-  const out = new Map(passes.map((p) => [p, new Map<number, Label>()]));
+  const out = new Map(passes.map((p) => [p, new Map<number, Label | Label[]>()]));
   for (const line of text.split('\n')) {
-    const pairs = [...line.matchAll(/(?:^|\s)(\d{1,2})\s+([A-E])(?=\s|$)/g)];
+    // "33 C, D" = båda svaren godkända (vår 2019).
+    const pairs = [...line.matchAll(/(?:^|\s)(\d{1,2})\s+([A-E](?:\s*,\s*[A-E])*)(?=\s|$)/g)];
     if (pairs.length !== passes.length) continue;
     pairs.forEach((m, i) => {
       const key = out.get(passes[i]!)!;
       const n = Number(m[1]);
       if (key.has(n)) throw new Error(`Facit: uppgift ${n} i provpass ${passes[i]} förekommer två gånger`);
-      key.set(n, m[2] as Label);
+      const labels = m[2]!.split(/\s*,\s*/) as Label[];
+      key.set(n, labels.length === 1 ? labels[0]! : labels);
     });
   }
   return out;
@@ -138,7 +140,15 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
     const correct = (n: number): Label => {
       const c = key.get(n);
       if (!c) throw new Error(`Facit saknar provpass ${p.pass} uppgift ${n}`);
+      if (Array.isArray(c)) throw new Error(`Provpass ${p.pass} uppgift ${n} har flera rätta svar`);
       return c;
+    };
+    // Uppgifter där facit godkänner flera svar kan inte lagras (ett rätt alternativ per fråga) och tas inte med.
+    const ambiguous = (n: number): boolean => {
+      const c = key.get(n);
+      if (!Array.isArray(c)) return false;
+      review.push(`Provpass ${p.pass} uppgift ${n}: facit godkänner ${c.join(', ')} – utesluten`);
+      return true;
     };
     const note = (n: number) => `Högskoleprovet ${dateText}, provpass ${p.pass}, uppgift ${n}`;
 
@@ -176,6 +186,7 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
         });
       }
       for (const q of m.questions) {
+        if (ambiguous(q.number)) continue;
         const section = sectionFor('quant', q.number);
         const fig = m.figures.find((f) => f.forQuestions.includes(q.number));
         if (section === 'DTK' && !fig) review.push(`Provpass ${p.pass} uppgift ${q.number}: DTK utan figur`);
@@ -220,6 +231,7 @@ export async function buildUhrExam(o: UhrExamOptions): Promise<UhrBuild> {
         passages.push({ key: `p${p.pass}-${ps.key}`, section: 'LAS', title: ps.title, body: ps.body, sourceNote: `Högskoleprovet ${dateText}, provpass ${p.pass}` });
       }
       for (const q of parsed.questions) {
+        if (ambiguous(q.number)) continue;
         const expected = sectionFor('verbal', q.number);
         if (expected !== q.section) throw new Error(`Provpass ${p.pass} uppgift ${q.number}: ${q.section}, formatet säger ${expected}`);
         questions.push({
